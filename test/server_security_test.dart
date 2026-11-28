@@ -183,4 +183,114 @@ void main() {
     expect(status.status, 200);
     expect(status.body['declined'], isTrue);
   });
+
+  Future<({int status, Map<String, dynamic> body})> putChunk({
+    required Map<String, String> headers,
+    required String transferId,
+    required String path,
+    required int offset,
+    required List<int> bytes,
+  }) async {
+    final request = await makeClient().putUrl(
+      Uri(
+        scheme: WiProtocol.scheme,
+        host: '127.0.0.1',
+        port: port,
+        path: '/chunk',
+        queryParameters: {
+          'transferId': transferId,
+          'path': base64Url.encode(utf8.encode(path)),
+          'offset': '$offset',
+        },
+      ),
+    );
+    headers.forEach(request.headers.set);
+    request.headers.contentType = ContentType('application', 'octet-stream');
+    request.add(bytes);
+    final response = await request.close();
+    final text = await utf8.decoder.bind(response).join();
+    return (
+      status: response.statusCode,
+      body: text.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(text) as Map<String, dynamic>,
+    );
+  }
+
+  test('repeated wrong PINs are rate limited', () async {
+    server.generatePin();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final result = await post('/pair', {
+        'id': 'pin-brute-force',
+        'name': 'Sender',
+        'pin': '000000',
+      });
+      expect(result.status, 403);
+    }
+    final locked = await post('/pair', {
+      'id': 'pin-brute-force',
+      'name': 'Sender',
+      'pin': server.pin,
+    });
+    expect(locked.status, 429);
+  });
+
+  test('oversized request bodies are rejected with 413', () async {
+    final result = await post('/pair', {
+      'id': 'oversized',
+      'name': 'x' * (64 * 1024 + 32),
+      'pin': '000000',
+    });
+    expect(result.status, 413);
+  });
+
+  test('chunks may only be written to declared manifest paths', () async {
+    final headers = await pairedHeaders();
+    const transferId = '123e4567-e89b-12d3-a456-426614174001';
+    final manifest = TransferManifest(
+      transferId: transferId,
+      senderId: 'sender-device',
+      senderName: 'Sender',
+      rootName: 'Files',
+      entries: const [TransferFileEntry(relativePath: 'allowed.txt', size: 1)],
+      totalBytes: 1,
+    );
+    final offered = await post('/request', manifest.toJson(), headers: headers);
+    expect(offered.status, 202);
+    server.accept(transferId, '${temp.path}/downloads');
+
+    final undeclared = await putChunk(
+      headers: headers,
+      transferId: transferId,
+      path: 'evil.txt',
+      offset: 0,
+      bytes: const [1],
+    );
+    expect(undeclared.status, 400);
+  });
+
+  test('chunks beyond the declared transfer size are rejected', () async {
+    final headers = await pairedHeaders();
+    const transferId = '123e4567-e89b-12d3-a456-426614174002';
+    final manifest = TransferManifest(
+      transferId: transferId,
+      senderId: 'sender-device',
+      senderName: 'Sender',
+      rootName: 'Files',
+      entries: const [TransferFileEntry(relativePath: 'allowed.txt', size: 1)],
+      totalBytes: 1,
+    );
+    final offered = await post('/request', manifest.toJson(), headers: headers);
+    expect(offered.status, 202);
+    server.accept(transferId, '${temp.path}/downloads');
+
+    final oversized = await putChunk(
+      headers: headers,
+      transferId: transferId,
+      path: 'allowed.txt',
+      offset: 0,
+      bytes: const [1, 2, 3],
+    );
+    expect(oversized.status, 413);
+  });
 }

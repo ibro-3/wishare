@@ -37,6 +37,18 @@ class PairRequestException implements Exception {
   };
 }
 
+/// Thrown by [WishareClient.sendChunk] when the receiver's offset differs from
+/// the offset the sender used. Carries the receiver's actual byte offset so
+/// the transfer driver can resume from the right position instead of failing.
+class ChunkOffsetMismatchException implements Exception {
+  const ChunkOffsetMismatchException(this.offset);
+
+  final int offset;
+
+  @override
+  String toString() => 'Chunk offset mismatch; receiver is at $offset bytes';
+}
+
 /// HTTPS sender. A peer's certificate fingerprint is verified on every
 /// connection (TOFU after pairing). Pairing additionally requires the PIN.
 class WishareClient {
@@ -62,7 +74,15 @@ class WishareClient {
   /// Set by [cancelPairWait] so the UI can abort a long approval poll.
   bool _pairWaitCancelled = false;
 
+  /// One client per peer/transfer: Dart reuses HTTP/1.1 connections, so this
+  /// avoids a full TLS handshake (and certificate check) for every 256 KiB
+  /// chunk. Call [dispose] when the client is no longer needed.
+  HttpClient? _sharedClient;
+
   void cancelPairWait() => _pairWaitCancelled = true;
+
+  /// Close the reused connection. Safe to call more than once.
+  void dispose() => _sharedClient?.close(force: true);
 
   Uri _uri(String path, [Map<String, String>? query]) => Uri(
     scheme: WiProtocol.scheme,
@@ -72,26 +92,24 @@ class WishareClient {
     queryParameters: query,
   );
 
-  HttpClient _client() {
+  HttpClient get _client {
+    final existing = _sharedClient;
+    if (existing != null) return existing;
     final client = HttpClient()..connectionTimeout = WiProtocol.requestTimeout;
     client.badCertificateCallback = (certificate, host, port) {
       final observed = sha256.convert(certificate.der).toString().toUpperCase();
       return normaliseFingerprint(observed) ==
           normaliseFingerprint(expectedFingerprint);
     };
+    _sharedClient = client;
     return client;
   }
 
   Future<Map<String, dynamic>> info() async {
-    final client = _client();
-    try {
-      final request = await client.getUrl(_uri('/info'));
-      final response = await request.close();
-      return jsonDecode(utf8.decode(await _bytes(response)))
-          as Map<String, dynamic>;
-    } finally {
-      client.close(force: true);
-    }
+    final request = await _client.getUrl(_uri('/info'));
+    final response = await request.close();
+    return jsonDecode(utf8.decode(await _bytes(response)))
+        as Map<String, dynamic>;
   }
 
   /// Fetch a fingerprint for manual pairing. The user must compare it with
@@ -253,29 +271,39 @@ class WishareClient {
     required int offset,
     required Uint8List bytes,
   }) async {
-    final client = _client();
+    final request = await _client.putUrl(
+      _uri('/chunk', {
+        'transferId': transferId,
+        'path': encodePath(relativePath),
+        'offset': '$offset',
+      }),
+    );
+    _applyHeaders(request);
+    // Chunk bodies are raw bytes, not JSON.
+    request.headers.contentType = ContentType('application', 'octet-stream');
+    request.add(bytes);
+    final response = await request.close();
+    final body = await _bytes(response);
+    Map<String, dynamic> decoded;
     try {
-      final request = await client.putUrl(
-        _uri('/chunk', {
-          'transferId': transferId,
-          'path': encodePath(relativePath),
-          'offset': '$offset',
-        }),
-      );
-      _applyHeaders(request);
-      // Chunk bodies are raw bytes, not JSON.
-      request.headers.contentType = ContentType('application', 'octet-stream');
-      request.add(bytes);
-      final response = await request.close();
-      final body = await _bytes(response);
-      if (response.statusCode != 200) {
-        throw HttpException(utf8.decode(body), uri: request.uri);
-      }
-      final result = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
-      return result['received'] as int? ?? bytes.length;
-    } finally {
-      client.close(force: true);
+      decoded = body.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
+    } on Object {
+      decoded = <String, dynamic>{};
     }
+    // A 409 carries the receiver's real offset. Surface it as a typed
+    // exception so the sender can resume rather than abort the transfer.
+    if (response.statusCode == 409 && decoded['offset'] is int) {
+      throw ChunkOffsetMismatchException(decoded['offset'] as int);
+    }
+    if (response.statusCode != 200) {
+      throw HttpException(
+        decoded['error'] as String? ?? utf8.decode(body),
+        uri: request.uri,
+      );
+    }
+    return decoded['received'] as int? ?? bytes.length;
   }
 
   Future<void> complete(String transferId) =>
@@ -302,34 +330,29 @@ class WishareClient {
     Map<String, dynamic>? body,
     Map<String, String>? query,
   }) async {
-    final client = _client();
-    try {
-      final request = await (switch (method) {
-        'GET' => client.getUrl(_uri(path, query)),
-        'POST' => client.postUrl(_uri(path, query)),
-        _ => throw ArgumentError('Unsupported method $method'),
-      });
-      _applyHeaders(request);
-      if (body != null) {
-        request.headers.contentType = ContentType.json;
-        request.add(jsonBytes(body));
-      }
-      final response = await request.close();
-      final bytes = await _bytes(response);
-      final decoded = bytes.isEmpty
-          ? <String, dynamic>{}
-          : jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
-      if (response.statusCode >= 400) {
-        throw HttpException(
-          decoded['error'] as String? ??
-              'Request failed (${response.statusCode})',
-          uri: request.uri,
-        );
-      }
-      return decoded;
-    } finally {
-      client.close(force: true);
+    final request = await (switch (method) {
+      'GET' => _client.getUrl(_uri(path, query)),
+      'POST' => _client.postUrl(_uri(path, query)),
+      _ => throw ArgumentError('Unsupported method $method'),
+    });
+    _applyHeaders(request);
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.add(jsonBytes(body));
     }
+    final response = await request.close();
+    final bytes = await _bytes(response);
+    final decoded = bytes.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    if (response.statusCode >= 400) {
+      throw HttpException(
+        decoded['error'] as String? ??
+            'Request failed (${response.statusCode})',
+        uri: request.uri,
+      );
+    }
+    return decoded;
   }
 
   static Future<Uint8List> _bytes(HttpClientResponse response) async {

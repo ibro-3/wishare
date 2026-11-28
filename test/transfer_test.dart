@@ -5,8 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wishare/core/crypto/certificate_manager.dart';
+import 'package:wishare/core/models/manifest.dart';
 import 'package:wishare/core/models/settings.dart';
 import 'package:wishare/core/models/transfer.dart';
+import 'package:wishare/core/network/protocol.dart';
 import 'package:wishare/core/network/transfer_coordinator.dart';
 import 'package:wishare/core/network/wishare_client.dart';
 import 'package:wishare/core/network/wishare_server.dart';
@@ -222,6 +224,132 @@ void main() {
     await resumed.complete(manifest.transferId);
 
     expect(File('$downloadDir/$relativePath').readAsBytesSync(), content);
+  });
+
+  test('sendChunk exposes the receiver offset on a 409', () async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-409-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    await File('${temp.path}/chunk.txt').writeAsString('initial payload');
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(() async {
+      await server.dispose();
+      temp.deleteSync(recursive: true);
+    });
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect(['${temp.path}/chunk.txt']);
+    final manifest = TransferManifest(
+      transferId: 'offset-409',
+      senderId: sender.id,
+      senderName: 'Sender',
+      rootName: 'chunk.txt',
+      entries: [
+        TransferFileEntry(relativePath: entries.first.relativePath, size: 16),
+      ],
+      totalBytes: 1024,
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+    server.accept(manifest.transferId, downloadDir);
+    await client.waitForAccept(manifest.transferId);
+
+    await client.sendChunk(
+      transferId: manifest.transferId,
+      relativePath: entries.first.relativePath,
+      offset: 0,
+      bytes: Uint8List.fromList(List<int>.filled(16, 1)),
+    );
+
+    expect(
+      () => client.sendChunk(
+        transferId: manifest.transferId,
+        relativePath: entries.first.relativePath,
+        offset: 0,
+        bytes: Uint8List.fromList(List<int>.filled(16, 2)),
+      ),
+      throwsA(
+        isA<ChunkOffsetMismatchException>().having(
+          (error) => error.offset,
+          'offset',
+          16,
+        ),
+      ),
+    );
+  });
+
+  test('sends a file larger than one chunk through the coordinator', () async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-large-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    final source = File('${temp.path}/large.bin');
+    final content = Uint8List.fromList(
+      List<int>.generate(
+        WiProtocol.chunkSize * 2 + 12345,
+        (index) => index % 251,
+      ),
+    );
+    await source.writeAsBytes(content);
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(() async {
+      await server.dispose();
+      temp.deleteSync(recursive: true);
+    });
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect([source.path]);
+    final manifest = await coordinator.buildManifest(
+      entries: entries,
+      identity: sender,
+      transferId: 'large-transfer',
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+    server.accept(manifest.transferId, downloadDir);
+    await client.waitForAccept(manifest.transferId);
+
+    final progress = <int>[];
+    await coordinator.send(
+      client: client,
+      manifest: manifest,
+      entries: entries,
+      onProgress: (bytes, speed) => progress.add(bytes),
+    );
+
+    final received = File('$downloadDir/${entries.first.relativePath}');
+    expect(received.existsSync(), isTrue);
+    expect(await received.length(), content.length);
+    expect(await received.readAsBytes(), content);
+    expect(progress.isNotEmpty, isTrue);
+    expect(progress.last, content.length);
   });
 
   test('transfers over the actual LAN address, not only loopback', () async {

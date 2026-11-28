@@ -12,6 +12,7 @@ class PairRequest {
     required this.name,
     required this.fingerprint,
     required this.createdAt,
+    this.fingerprintVerified = true,
   });
 
   final String id;
@@ -19,11 +20,17 @@ class PairRequest {
   final String fingerprint;
   final DateTime createdAt;
 
+  /// True only when the fingerprint came from the TLS client certificate.
+  /// A self-reported header is displayed as unverified so a human can decide
+  /// whether to confirm it out of band before approving.
+  final bool fingerprintVerified;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'fingerprint': fingerprint,
     'createdAt': createdAt.toIso8601String(),
+    'fingerprintVerified': fingerprintVerified,
   };
 
   factory PairRequest.fromJson(Map<String, dynamic> json) => PairRequest(
@@ -31,6 +38,7 @@ class PairRequest {
     name: text(json['name']) ?? 'Wishare device',
     fingerprint: normaliseFingerprint(text(json['fingerprint']) ?? ''),
     createdAt: dateTime(json['createdAt']) ?? DateTime.now(),
+    fingerprintVerified: boolean(json['fingerprintVerified'], true),
   );
 
   bool get isValid => isValidTransferId(id) && isValidFingerprint(fingerprint);

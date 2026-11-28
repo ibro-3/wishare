@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -36,14 +35,15 @@ class TransferCoordinator {
   Future<List<SelectedEntry>> collect(List<String> paths) async {
     final entries = <SelectedEntry>[];
     for (final path in paths) {
-      final entity = FileSystemEntity.typeSync(path);
+      // Async I/O keeps folder selection responsive on the UI isolate.
+      final entity = await FileSystemEntity.type(path);
       if (entity == FileSystemEntityType.file) {
         final file = File(path);
         entries.add(
           SelectedEntry(
             relativePath: p.basename(path),
             absolutePath: path,
-            size: file.lengthSync(),
+            size: await file.length(),
           ),
         );
       } else if (entity == FileSystemEntityType.directory) {
@@ -87,7 +87,7 @@ class TransferCoordinator {
               SelectedEntry(
                 relativePath: SafePath.sanitise(relative),
                 absolutePath: child.path,
-                size: child.lengthSync(),
+                size: await child.length(),
               ),
             );
           }
@@ -149,27 +149,62 @@ class TransferCoordinator {
     var transferred = 0;
     final started = DateTime.now();
     for (final entry in entries.where((e) => !e.isDirectory)) {
+      final file = File(entry.absolutePath);
+      final fileLength = await file.length();
       final status = await client.status(
         manifest.transferId,
         relativePath: entry.relativePath,
       );
       var offset = status.offset;
+      // A stale receiver offset must never exceed the local file length.
+      if (offset < 0) offset = 0;
+      if (offset > fileLength) offset = fileLength;
       transferred += offset;
-      final file = File(entry.absolutePath);
-      final stream = file.openRead(offset, WiProtocol.chunkSize);
-      await for (final chunk in stream) {
-        final bytes = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
-        final acknowledged = await client.sendChunk(
-          transferId: manifest.transferId,
-          relativePath: entry.relativePath,
-          offset: offset,
-          bytes: bytes,
-        );
-        offset += acknowledged;
-        transferred += acknowledged;
-        final seconds =
-            DateTime.now().difference(started).inMilliseconds / 1000;
-        onProgress(transferred, seconds > 0 ? transferred / seconds : 0);
+
+      final raf = await file.open();
+      try {
+        while (offset < fileLength) {
+          await raf.setPosition(offset);
+          // `RandomAccessFile.read` takes a byte *length*. `File.openRead`'s
+          // second argument is an absolute end position, so passing the chunk
+          // size there fails as soon as offset >= chunkSize.
+          final bytes = await raf.read(WiProtocol.chunkSize);
+          if (bytes.isEmpty) break;
+
+          int acknowledged;
+          try {
+            acknowledged = await client.sendChunk(
+              transferId: manifest.transferId,
+              relativePath: entry.relativePath,
+              offset: offset,
+              bytes: bytes,
+            );
+          } on ChunkOffsetMismatchException catch (mismatch) {
+            // A chunk may have reached the receiver before the connection
+            // dropped. Resume from the byte position the receiver actually
+            // has, adjusting progress by the same delta.
+            final resumed = mismatch.offset < 0 || mismatch.offset > fileLength
+                ? offset
+                : mismatch.offset;
+            transferred += resumed - offset;
+            offset = resumed;
+            continue;
+          }
+
+          if (acknowledged <= 0 || acknowledged > bytes.length) {
+            throw StateError(
+              'Receiver acknowledged $acknowledged of ${bytes.length} bytes '
+              'for ${entry.relativePath}',
+            );
+          }
+          offset += acknowledged;
+          transferred += acknowledged;
+          final seconds =
+              DateTime.now().difference(started).inMilliseconds / 1000;
+          onProgress(transferred, seconds > 0 ? transferred / seconds : 0);
+        }
+      } finally {
+        await raf.close();
       }
     }
     await client.complete(manifest.transferId);

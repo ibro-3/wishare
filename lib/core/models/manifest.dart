@@ -32,14 +32,16 @@ class TransferManifest {
   };
 
   factory TransferManifest.fromJson(Map<String, dynamic> json) {
-    final entries = (list(json['entries']) ?? const <dynamic>[])
-        .map(
-          (entry) => object(entry) == null
-              ? null
-              : TransferFileEntry.fromJson(object(entry)!),
-        )
-        .whereType<TransferFileEntry>()
-        .toList();
+    // Reject a malformed manifest rather than silently dropping entries: a
+    // partial manifest would verify fewer files than the sender intended.
+    final entries = <TransferFileEntry>[];
+    for (final entry in list(json['entries']) ?? const <dynamic>[]) {
+      final mapped = object(entry);
+      if (mapped == null) {
+        throw const FormatException('Invalid transfer entry');
+      }
+      entries.add(TransferFileEntry.fromJson(mapped));
+    }
     return TransferManifest(
       transferId: text(json['transferId']) ?? '',
       senderId: text(json['senderId']) ?? '',

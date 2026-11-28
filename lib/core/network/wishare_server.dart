@@ -11,6 +11,13 @@ import '../models/pair_request.dart';
 import '../models/transfer.dart';
 import 'protocol.dart';
 
+/// Internal signal mapped to HTTP 413 by [_handle]. Request bodies are
+/// streamed with a byte cap so a hostile or broken sender cannot exhaust the
+/// receiver's memory before its identity is even checked.
+class _PayloadTooLarge implements Exception {
+  const _PayloadTooLarge();
+}
+
 class PendingTransfer {
   PendingTransfer({required this.manifest, required this.stagingDirectory});
 
@@ -19,7 +26,9 @@ class PendingTransfer {
   bool accepted = false;
   String saveDirectory = '';
   int transferredBytes = 0;
-  final Map<String, String> checksums = {};
+
+  /// Bytes actually appended to staging, bounded by [TransferManifest.totalBytes].
+  int receivedBytes = 0;
 
   /// Ended offers stay addressable briefly so a polling sender receives an
   /// explicit decline/cancel instead of a bare 404.
@@ -66,6 +75,12 @@ class WishareServer {
   // bounded so a hostile device cannot fill memory with pending prompts.
   static const Duration _pairRequestLifetime = Duration(minutes: 2);
   static const int _maxPairRequests = 8;
+  // My design decisions (not in M3): request bodies and PIN attempts are
+  // bounded so a LAN peer cannot exhaust memory or brute-force a 6-digit PIN.
+  static const int _maxJsonBytes = 64 * 1024;
+  static const int _maxChunkBytes = WiProtocol.chunkSize + 64 * 1024;
+  static const int _maxPinAttempts = 5;
+  static const Duration _pinLockout = Duration(minutes: 1);
 
   final DeviceIdentity identity;
   String downloadDirectory;
@@ -78,6 +93,7 @@ class WishareServer {
   final Map<String, PendingTransfer> _ended = {};
   final Map<String, PairRequest> _pairRequests = {};
   final Map<String, DateTime> _declinedPairRequests = {};
+  final Map<String, ({int attempts, DateTime lockedUntil})> _pinAttempts = {};
 
   final StreamController<TransferManifest> _offers =
       StreamController<TransferManifest>.broadcast();
@@ -116,14 +132,30 @@ class WishareServer {
 
   /// [port] is injectable so tests can bind an ephemeral port instead of the
   /// fixed LAN port used in production.
-  Future<void> start({int port = WiProtocol.port}) async {
+  Future<void> start({
+    int port = WiProtocol.port,
+    InternetAddress? address,
+  }) async {
     if (_server != null) return;
-    final server = await HttpServer.bindSecure(
-      InternetAddress.anyIPv4,
-      port,
-      identity.securityContext(),
-      shared: true,
-    );
+    HttpServer server;
+    try {
+      server = await HttpServer.bindSecure(
+        address ?? InternetAddress.anyIPv4,
+        port,
+        identity.securityContext(),
+        shared: true,
+      );
+    } on SocketException {
+      if (address == null) rethrow;
+      // Some platforms refuse binding to a specific interface; keep the
+      // server reachable rather than failing startup entirely.
+      server = await HttpServer.bindSecure(
+        InternetAddress.anyIPv4,
+        port,
+        identity.securityContext(),
+        shared: true,
+      );
+    }
     try {
       server.listen(_handle);
       _server = server;
@@ -236,6 +268,8 @@ class WishareServer {
         default:
           _writeJson(response, 404, {'error': 'Not found'});
       }
+    } on _PayloadTooLarge catch (_) {
+      _writeJson(response, 413, {'error': 'Request body too large'});
     } on FormatException catch (error) {
       _writeJson(response, 400, {'error': error.message});
     } on Object catch (error) {
@@ -254,7 +288,11 @@ class WishareServer {
   }
 
   void _pruneTokens() {
-    final cutoff = DateTime.now().subtract(_tokenLifetime);
+    final now = DateTime.now();
+    _pinAttempts.removeWhere(
+      (_, entry) => entry.attempts == 0 && entry.lockedUntil.isBefore(now),
+    );
+    final cutoff = now.subtract(_tokenLifetime);
     final expired = _tokenTouched.entries
         .where((entry) => entry.value.isBefore(cutoff))
         .map((entry) => entry.key)
@@ -274,16 +312,33 @@ class WishareServer {
 
   Future<void> _pair(HttpRequest request, HttpResponse response) async {
     final body = await _readJson(request);
-    final pin = body['pin'] as String?;
-    if (_pin == null || pin == null || pin != _pin) {
-      _writeJson(response, 403, {'error': 'Incorrect pairing PIN'});
-      return;
-    }
     final id = body['id'] as String?;
     if (id == null || !isValidTransferId(id)) {
       _writeJson(response, 400, {'error': 'Invalid device id'});
       return;
     }
+    final now = DateTime.now();
+    final attempt = _pinAttempts[id];
+    if (attempt != null && attempt.lockedUntil.isAfter(now)) {
+      _writeJson(response, 429, {
+        'error': 'Too many incorrect PINs; try again in a minute',
+      });
+      return;
+    }
+    final pin = body['pin'] as String?;
+    if (_pin == null || pin == null || pin != _pin) {
+      final count = (attempt?.attempts ?? 0) + 1;
+      final locked = count >= _maxPinAttempts;
+      _pinAttempts[id] = (
+        attempts: locked ? 0 : count,
+        lockedUntil: locked
+            ? now.add(_pinLockout)
+            : DateTime.fromMillisecondsSinceEpoch(0),
+      );
+      _writeJson(response, 403, {'error': 'Incorrect pairing PIN'});
+      return;
+    }
+    _pinAttempts.remove(id);
     // PIN pairing keeps its historical behaviour: a missing fingerprint is
     // recorded as null rather than rejecting the request.
     final fingerprint = _observedSenderFingerprint(request);
@@ -308,8 +363,11 @@ class WishareServer {
       _writeJson(response, 400, {'error': 'Invalid device id'});
       return;
     }
-    // Never trust a claimed fingerprint: TOFU uses what TLS actually saw.
-    final fingerprint = _observedSenderFingerprint(request);
+    // Prefer what TLS actually saw. A self-reported header is still accepted
+    // for compatibility, but is marked unverified so the approval UI can
+    // tell the user to confirm it out of band.
+    final tlsFingerprint = _tlsSenderFingerprint(request);
+    final fingerprint = tlsFingerprint ?? _headerFingerprint(request);
     if (fingerprint == null) {
       _writeJson(response, 400, {'error': 'Missing sender fingerprint'});
       return;
@@ -327,6 +385,7 @@ class WishareServer {
       name: name,
       fingerprint: fingerprint,
       createdAt: DateTime.now(),
+      fingerprintVerified: tlsFingerprint != null,
     );
     _pairRequests[id] = pending;
     _declinedPairRequests.remove(id);
@@ -406,7 +465,7 @@ class WishareServer {
 
   /// Prefer the TLS client certificate; fall back to a validated header when
   /// no client cert is presented (a common situation with self-signed certs).
-  String? _observedSenderFingerprint(HttpRequest request) {
+  String? _tlsSenderFingerprint(HttpRequest request) {
     try {
       final certificate = request.certificate;
       if (certificate != null) {
@@ -416,10 +475,13 @@ class WishareServer {
         if (isValidFingerprint(observed)) return observed;
       }
     } on Object {
-      // Certificate access is best-effort; the header is the fallback.
+      // Certificate access is best-effort; callers use a fallback if needed.
     }
-    return _headerFingerprint(request);
+    return null;
   }
+
+  String? _observedSenderFingerprint(HttpRequest request) =>
+      _tlsSenderFingerprint(request) ?? _headerFingerprint(request);
 
   String? _headerFingerprint(HttpRequest request) {
     final value = request.headers.value(WiProtocol.headerFingerprint);
@@ -535,14 +597,28 @@ class WishareServer {
       return;
     }
     final relativePath = SafePath.sanitise(decodePath(path));
-    final bytes = await _readBytes(request);
+    // Only paths declared in the accepted manifest may be written, and the
+    // declared total is a hard bound on bytes actually received.
+    final declared = pending.manifest.entries.any(
+      (entry) =>
+          !entry.isDirectory &&
+          SafePath.sanitise(entry.relativePath) == relativePath,
+    );
+    if (!declared) {
+      _writeJson(response, 400, {'error': 'Path is not part of this transfer'});
+      return;
+    }
+    final bytes = await _readBytes(request, maxBytes: _maxChunkBytes);
 
     final outcome = await pending.serializeWrite(() async {
       final file = File('${pending.stagingDirectory}/$relativePath');
       await file.parent.create(recursive: true);
       final currentLength = file.existsSync() ? file.lengthSync() : 0;
       if (currentLength != offset) {
-        return (mismatch: currentLength, received: 0);
+        return (mismatch: currentLength, received: 0, oversize: false);
+      }
+      if (pending.receivedBytes + bytes.length > pending.manifest.totalBytes) {
+        return (mismatch: null, received: 0, oversize: true);
       }
       if (!file.existsSync()) await file.create(recursive: true);
       // `writeOnly` truncates on open, which would destroy resumed bytes.
@@ -555,10 +631,15 @@ class WishareServer {
         await raf.close();
       }
       pending.transferredBytes += bytes.length;
+      pending.receivedBytes += bytes.length;
       _emit(pending, TransferStatus.transferring);
-      return (mismatch: null, received: bytes.length);
+      return (mismatch: null, received: bytes.length, oversize: false);
     });
 
+    if (outcome.oversize) {
+      _writeJson(response, 413, {'error': 'Transfer exceeds declared size'});
+      return;
+    }
     if (outcome.mismatch != null) {
       _writeJson(response, 409, {
         'error': 'Offset mismatch',
@@ -781,15 +862,34 @@ class WishareServer {
   void _emitTransfer(Transfer transfer) => _updates.add(transfer);
 
   static Future<Map<String, dynamic>> _readJson(HttpRequest request) async {
-    final bytes = await _readBytes(request);
+    final bytes = await _readBytes(request, maxBytes: _maxJsonBytes);
     return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
   }
 
-  static Future<Uint8List> _readBytes(HttpRequest request) async {
+  static Future<Uint8List> _readBytes(
+    HttpRequest request, {
+    required int maxBytes,
+  }) async {
+    final declared = request.headers.contentLength;
+    if (declared > maxBytes) {
+      // Keep consuming (but discarding) the body so the client receives the
+      // 413 instead of a closed socket mid-upload. This costs bandwidth but
+      // never memory.
+      await for (final _ in request) {}
+      throw const _PayloadTooLarge();
+    }
     final builder = BytesBuilder(copy: false);
+    var total = 0;
+    var tooLarge = false;
     await for (final chunk in request) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        tooLarge = true;
+        continue;
+      }
       builder.add(chunk);
     }
+    if (tooLarge) throw const _PayloadTooLarge();
     return builder.takeBytes();
   }
 

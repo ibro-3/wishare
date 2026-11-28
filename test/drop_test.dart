@@ -55,7 +55,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Nothing selected yet'), findsOneWidget);
+    expect(find.text('Drag files or folders here'), findsOneWidget);
 
     const codec = StandardMethodCodec();
     tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -66,14 +66,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Drop files or folders to send'), findsOneWidget);
 
-    tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      'desktop_drop',
-      codec.encodeMethodCall(MethodCall('performOperation', [file.path])),
-      (_) {},
-    );
+    // Collection is async now (no sync I/O on the UI isolate). Deliver the
+    // drop inside runAsync so the real file-system lookup can complete.
+    await tester.runAsync(() async {
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'desktop_drop',
+        codec.encodeMethodCall(MethodCall('performOperation', [file.path])),
+        (_) {},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
     await tester.pumpAndSettle();
 
-    expect(find.text('Nothing selected yet'), findsNothing);
+    expect(find.text('Drag files or folders here'), findsNothing);
     expect(find.text('report.txt'), findsOneWidget);
   });
 }

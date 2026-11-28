@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
@@ -175,14 +176,19 @@ class TransfersController extends AsyncNotifier<List<Transfer>> {
   }
 
   Future<void> upsert(Transfer transfer) async {
+    final previous = state.value ?? const <Transfer>[];
     final next = <Transfer>[
       transfer,
-      ...(state.value ?? const <Transfer>[]).where(
-        (existing) => existing.id != transfer.id,
-      ),
+      ...previous.where((existing) => existing.id != transfer.id),
     ].take(200).toList();
     state = AsyncData(next);
-    await _save(next);
+    try {
+      await _save(next);
+    } on Object {
+      // Match SettingsController: never publish an unsaved transfer list.
+      state = AsyncData(previous);
+      rethrow;
+    }
   }
 
   Future<void> _save(List<Transfer> transfers) async {
@@ -287,7 +293,14 @@ class NetworkController extends AsyncNotifier<NetworkState> {
     });
 
     try {
-      await server.start();
+      // Match discovery: advertise and listen on the same LAN interface so a
+      // VPN or Docker adapter cannot silently take over the transfer path.
+      final localAddress = await DiscoveryService.preferredLocalAddress();
+      await server.start(
+        address: localAddress == '127.0.0.1'
+            ? null
+            : InternetAddress(localAddress),
+      );
       await discovery.start();
     } on Object {
       await discovery.stop();
@@ -415,6 +428,7 @@ class NetworkController extends AsyncNotifier<NetworkState> {
           );
     } finally {
       if (identical(_pairingClient, client)) _pairingClient = null;
+      client.dispose();
     }
   }
 
@@ -437,24 +451,28 @@ class NetworkController extends AsyncNotifier<NetworkState> {
       expectedFingerprint: payload.fingerprint,
       senderFingerprint: identity.fingerprint,
     );
-    final info = await client.info();
-    await client.pair(id: identity.id, name: identity.name, pin: payload.pin);
-    await ref
-        .read(peersProvider.notifier)
-        .addManual(
-          Peer(
-            id: info['id'] as String? ?? payload.name,
-            name: info['name'] as String? ?? payload.name,
-            address: payload.host,
-            port: payload.port,
-            colorSeed: WishareTheme.seedArgb,
-            certificateFingerprint: payload.fingerprint,
-            sessionToken: client.token,
-            pairedAt: DateTime.now(),
-            pairingMethod: PairingMethod.qr,
-            trustLevel: TrustLevel.paired,
-          ),
-        );
+    try {
+      final info = await client.info();
+      await client.pair(id: identity.id, name: identity.name, pin: payload.pin);
+      await ref
+          .read(peersProvider.notifier)
+          .addManual(
+            Peer(
+              id: info['id'] as String? ?? payload.name,
+              name: info['name'] as String? ?? payload.name,
+              address: payload.host,
+              port: payload.port,
+              colorSeed: WishareTheme.seedArgb,
+              certificateFingerprint: payload.fingerprint,
+              sessionToken: client.token,
+              pairedAt: DateTime.now(),
+              pairingMethod: PairingMethod.qr,
+              trustLevel: TrustLevel.paired,
+            ),
+          );
+    } finally {
+      client.dispose();
+    }
   }
 
   Future<void> acceptTransfer(String id, String saveDirectory) async {
@@ -488,15 +506,19 @@ class NetworkController extends AsyncNotifier<NetworkState> {
       senderId: identity.id,
       token: peer.sessionToken ?? '',
     );
-    await client.cancel(transfer.id);
-    await ref
-        .read(transfersProvider.notifier)
-        .upsert(
-          transfer.copyWith(
-            status: TransferStatus.cancelled,
-            finishedAt: DateTime.now(),
-          ),
-        );
+    try {
+      await client.cancel(transfer.id);
+      await ref
+          .read(transfersProvider.notifier)
+          .upsert(
+            transfer.copyWith(
+              status: TransferStatus.cancelled,
+              finishedAt: DateTime.now(),
+            ),
+          );
+    } finally {
+      client.dispose();
+    }
   }
 
   /// Generate a fresh single-use pairing code for the receiver.
