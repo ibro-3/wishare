@@ -7,9 +7,16 @@ import 'package:path_provider/path_provider.dart';
 import '../theme/wishare_theme.dart';
 import 'parse_helpers.dart';
 
+class _UnsetLocale {
+  const _UnsetLocale();
+}
+
+const _unsetLocale = _UnsetLocale();
+
 class AppSettings {
   const AppSettings({
     required this.deviceName,
+    this.locale,
     required this.themeMode,
     required this.dynamicColor,
     required this.contrast,
@@ -25,6 +32,10 @@ class AppSettings {
   });
 
   final String deviceName;
+
+  /// Nullable so a null value means "follow the system locale". A sentinel is
+  /// used in [copyWith] so callers can also clear a previously chosen locale.
+  final String? locale;
   final ThemeMode themeMode;
   final bool dynamicColor;
   final WiContrast contrast;
@@ -44,6 +55,7 @@ class AppSettings {
   /// My design decision: safe defaults for folder traversal limits.
   static AppSettings initial(String fallbackDirectory) => AppSettings(
     deviceName: 'Wishare device',
+    locale: null,
     themeMode: ThemeMode.system,
     dynamicColor: true,
     contrast: WiContrast.standard,
@@ -67,6 +79,7 @@ class AppSettings {
 
   AppSettings copyWith({
     String? deviceName,
+    Object? locale = _unsetLocale,
     ThemeMode? themeMode,
     bool? dynamicColor,
     WiContrast? contrast,
@@ -82,6 +95,7 @@ class AppSettings {
   }) {
     return AppSettings(
       deviceName: deviceName ?? this.deviceName,
+      locale: identical(locale, _unsetLocale) ? this.locale : locale as String?,
       themeMode: themeMode ?? this.themeMode,
       dynamicColor: dynamicColor ?? this.dynamicColor,
       contrast: contrast ?? this.contrast,
@@ -99,6 +113,7 @@ class AppSettings {
 
   Map<String, dynamic> toJson() => {
     'deviceName': deviceName,
+    'locale': locale,
     'themeMode': themeMode.name,
     'dynamicColor': dynamicColor,
     'contrast': contrast.name,
@@ -119,6 +134,7 @@ class AppSettings {
     final bytes = integer(json['maxTransferBytes'], 20 * 1024 * 1024 * 1024);
     return AppSettings(
       deviceName: text(json['deviceName']) ?? 'Wishare device',
+      locale: text(json['locale']),
       themeMode:
           enumByName(ThemeMode.values, json['themeMode']) ?? ThemeMode.system,
       dynamicColor: boolean(json['dynamicColor'], true),

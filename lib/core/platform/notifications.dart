@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../shared/l10n.dart';
+
 /// Local notifications for incoming transfer offers while the app is not in
 /// the foreground. My design decision: single high-importance channel,
 /// notification only when the offer was not handled on screen.
@@ -56,13 +58,13 @@ abstract final class Notifications {
         id: (transferId == null || transferId.isEmpty)
             ? itemCount.hashCode
             : transferId.hashCode,
-        title: 'Incoming from $sender',
-        body: '$itemCount items waiting for your approval',
-        notificationDetails: const NotificationDetails(
+        title: currentL10n.notificationIncoming(sender),
+        body: currentL10n.notificationBody(itemCount),
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'wishare_offers',
-            'Incoming transfers',
-            channelDescription: 'Someone wants to send you files',
+            currentL10n.notificationChannelName,
+            channelDescription: currentL10n.notificationChannelDescription,
             importance: Importance.high,
             priority: Priority.high,
           ),

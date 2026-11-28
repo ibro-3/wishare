@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/wishare_motion.dart';
 import '../../core/theme/wishare_theme.dart';
+import '../l10n.dart';
 
 /// M3 Expressive loading indicator for short (200ms–5s) indeterminate waits.
 ///
@@ -148,7 +149,7 @@ class _WiLoadingIndicatorState extends State<WiLoadingIndicator>
     );
 
     return Semantics(
-      label: 'Loading',
+      label: context.l10n.loading,
       child: Center(
         child: SizedBox(
           width: widget.size,

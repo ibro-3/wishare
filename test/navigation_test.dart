@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wishare/app.dart';
 import 'package:wishare/core/models/settings.dart';
+import 'package:wishare/core/network/protocol.dart';
 import 'package:wishare/core/state/providers.dart';
 import 'package:wishare/core/theme/wishare_motion.dart';
 import 'package:wishare/core/theme/wishare_theme.dart';
@@ -117,6 +118,162 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
   });
 
+  test('pairing URIs keep every field when re-encoded for /scan', () {
+    const fp =
+        'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+    final payload = PairingPayload.fromUri(
+      Uri.parse(
+        'wishare://pair?host=192.168.1.10&port=45821&name=Desk&pin=123456&fp=$fp',
+      ),
+    );
+    final target = Uri(
+      path: '/scan',
+      queryParameters: {
+        'host': payload.host,
+        'port': '${payload.port}',
+        'name': payload.name,
+        'pin': payload.pin,
+        'fp': payload.fingerprint,
+      },
+    );
+    expect(target.path, '/scan');
+    expect(target.queryParameters['host'], '192.168.1.10');
+    expect(target.queryParameters['port'], '45821');
+    expect(target.queryParameters['name'], 'Desk');
+    expect(target.queryParameters['pin'], '123456');
+    expect(target.queryParameters['fp'], fp);
+    expect(
+      () => PairingPayload.fromUri(Uri.parse('wishare://pair?host=')),
+      throwsFormatException,
+    );
+  });
+
+  testWidgets('a pairing link prefills the manual pairing form', (
+    tester,
+  ) async {
+    const fingerprint =
+        'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    addTearDown(() => appRouter.go('/send'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    appRouter.go(
+      '/scan?host=192.168.1.10&port=45821&name=Desk&pin=123456&fp=$fingerprint',
+    );
+    await tester.pumpAndSettle();
+
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
+    expect(fields[0].controller!.text, '192.168.1.10');
+    expect(fields[1].controller!.text, '45821');
+    expect(fields[2].controller!.text, '123456');
+    expect(fields[3].controller!.text, fingerprint);
+  });
+
+  testWidgets('unknown routes show a recoverable error page', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    addTearDown(() => appRouter.go('/send'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    appRouter.go('/not-a-real-page');
+    await tester.pumpAndSettle();
+    expect(find.text('Page not found'), findsWidgets);
+
+    await tester.tap(find.text('Go to Send'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+  });
+
+  testWidgets('transfer details are reachable as a route', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    appRouter.go('/history/transfer-1');
+    await tester.pumpAndSettle();
+    expect(find.text('Transfer details'), findsWidgets);
+    expect(find.byType(NavigationBar, skipOffstage: false), findsOneWidget);
+
+    appRouter.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('History'), findsWidgets);
+  });
+
+  testWidgets('the Pair FAB opens a menu with all pairing paths', (
+    tester,
+  ) async {
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan a code'), findsOneWidget);
+    expect(find.text('Show my code'), findsOneWidget);
+    expect(find.text('Enter details manually'), findsOneWidget);
+
+    await tester.tap(find.text('Show my code'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show pairing code'), findsWidgets);
+  });
+
   testWidgets('top-level fade waits for the outgoing screen', (tester) async {
     Widget build(double value, AnimationStatus status) => Directionality(
       textDirection: TextDirection.ltr,
@@ -145,6 +302,42 @@ void main() {
 
     await tester.pumpWidget(build(0.5, AnimationStatus.reverse));
     expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0);
+  });
+
+  testWidgets('the Pair FAB label uses emphasized title medium', (
+    tester,
+  ) async {
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The FAB supplies its label style through DefaultTextStyle rather than
+    // an explicit Text.style, so read the effective inherited style.
+    final style = DefaultTextStyle.of(
+      tester.element(
+        find.descendant(
+          of: find.byType(FloatingActionButton),
+          matching: find.text('Pair'),
+        ),
+      ),
+    ).style;
+    // From M3: small extended FAB label is `title medium`; the emphasized
+    // token is Bold with 0.15sp tracking (same size and line height).
+    expect(style.fontWeight, FontWeight.w700);
+    expect(style.letterSpacing, 0.15);
+    expect(style.fontSize, 16);
   });
 }
 

@@ -1,19 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/transfer.dart';
 import '../../core/state/providers.dart';
 import '../../core/theme/wishare_type.dart';
 import '../../shared/format.dart';
+import '../../shared/l10n.dart';
+import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/open_transfer_actions.dart';
 
 enum _HistoryFilter { all, sent, received }
 
 extension _HistoryFilterLabel on _HistoryFilter {
-  String get label => switch (this) {
-    _HistoryFilter.all => 'All',
-    _HistoryFilter.sent => 'Sent',
-    _HistoryFilter.received => 'Received',
+  String label(BuildContext context) => switch (this) {
+    _HistoryFilter.all => context.l10n.filterAll,
+    _HistoryFilter.sent => context.l10n.filterSent,
+    _HistoryFilter.received => context.l10n.filterReceived,
   };
 }
 
@@ -70,11 +73,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             child: selected == null
                 ? Center(
                     child: Text(
-                      'Select a transfer to see its details',
+                      context.l10n.selectTransfer,
                       style: text.bodySmall,
                     ),
                   )
-                : TransferDetail(transfer: selected, ref: ref),
+                : WiContentWidth(
+                    child: TransferDetail(transfer: selected, ref: ref),
+                  ),
           ),
         ],
       );
@@ -85,7 +90,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         text,
         scheme,
         ref,
-        (transfer) => _showDetailSheet(context, transfer),
+        (transfer) => context.goNamed(
+          'transferDetail',
+          pathParameters: {'id': transfer.id},
+        ),
         _emptyMessage,
       );
     }
@@ -100,7 +108,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ButtonSegment(
               value: filter,
               label: Text(
-                filter.label,
+                filter.label(context),
                 style: filter == _filter
                     ? context.emphasizedText.labelLarge
                     : text.labelLarge,
@@ -124,9 +132,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   String get _emptyMessage => switch (_filter) {
-    _HistoryFilter.all => 'No transfers yet',
-    _HistoryFilter.sent => 'No sent transfers yet',
-    _HistoryFilter.received => 'No received transfers yet',
+    _HistoryFilter.all => context.l10n.noTransfers,
+    _HistoryFilter.sent => context.l10n.noSentTransfers,
+    _HistoryFilter.received => context.l10n.noReceivedTransfers,
   };
 
   Widget _list(
@@ -191,14 +199,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               children: [
                 const SizedBox(height: 4),
                 Text(
-                  '${transfer.files.length} items · ${formatSize(transfer.totalBytes)}',
+                  context.l10n.historyItemSummary(
+                    transfer.files.length,
+                    formatSize(transfer.totalBytes),
+                  ),
                   style: text.bodySmall,
                 ),
                 if (transfer.isActive)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Semantics(
-                      label: 'Transfer progress',
+                      label: context.l10n.transferProgress,
                       value: '${(transfer.progress * 100).round()} percent',
                       child: LinearProgressIndicator(value: transfer.progress),
                     ),
@@ -211,7 +222,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 _statusChip(context, transfer, scheme, text),
                 if (transfer.isActive)
                   IconButton(
-                    tooltip: 'Cancel transfer',
+                    tooltip: context.l10n.cancelTransfer,
                     icon: const Icon(Icons.close),
                     onPressed: () => confirmCancel(context, ref, transfer),
                   ),
@@ -236,21 +247,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       Color foreground,
     ) = switch (transfer.status) {
       TransferStatus.completed => (
-        'Done',
+        context.l10n.statusDone,
         scheme.secondaryContainer,
         scheme.onSecondaryContainer,
       ),
       TransferStatus.failed => (
-        'Failed',
+        context.l10n.statusFailed,
         scheme.errorContainer,
         scheme.onErrorContainer,
       ),
       TransferStatus.declined || TransferStatus.cancelled => (
-        'Stopped',
+        context.l10n.statusStopped,
         scheme.surfaceContainerHighest,
         scheme.onSurfaceVariant,
       ),
-      _ => ('Active', scheme.primaryContainer, scheme.onPrimaryContainer),
+      _ => (
+        context.l10n.statusActive,
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -259,26 +274,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Semantics(
-        label: 'Status: $label',
+        label: context.l10n.statusSemantics(label),
         child: Text(
           label,
           style: context.emphasizedText.labelSmall?.copyWith(color: foreground),
-        ),
-      ),
-    );
-  }
-
-  void _showDetailSheet(BuildContext context, Transfer transfer) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        builder: (context, controller) => TransferDetail(
-          transfer: transfer,
-          ref: ref,
-          controller: controller,
         ),
       ),
     );
@@ -294,15 +293,12 @@ Future<void> confirmCancel(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Cancel transfer?'),
-      content: Text(
-        'The transfer to ${transfer.peerName} will stop and any partially '
-        'received files will be discarded.',
-      ),
+      title: Text(dialogContext.l10n.cancelTransferQuestion),
+      content: Text(dialogContext.l10n.cancelTransferBody(transfer.peerName)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Keep going'),
+          child: Text(dialogContext.l10n.keepGoing),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -310,7 +306,7 @@ Future<void> confirmCancel(
             foregroundColor: scheme.onError,
           ),
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Cancel transfer'),
+          child: Text(dialogContext.l10n.cancelTransfer),
         ),
       ],
     ),
@@ -319,7 +315,7 @@ Future<void> confirmCancel(
   await ref.read(networkProvider.notifier).cancelTransfer(transfer);
   if (context.mounted) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Transfer cancelled')));
+        .showSnackBar(SnackBar(content: Text(context.l10n.transferCancelled)));
   }
 }
 
@@ -339,12 +335,19 @@ class TransferDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final l10n = context.l10n;
+    final byteCounts = l10n.progressBytes(
+      formatSize(transfer.transferredBytes),
+      formatSize(transfer.totalBytes),
+    );
     final progressDetails = formatProgressDetails(
       speed: transfer.speedBytesPerSecond,
       remainingBytes: transfer.totalBytes - transfer.transferredBytes,
-      leading:
-          '${formatSize(transfer.transferredBytes)} of '
-          '${formatSize(transfer.totalBytes)}',
+      leading: byteCounts,
+      etaLabel: l10n.etaPrefix,
+      secondsUnit: l10n.etaSecondsUnit,
+      minutesUnit: l10n.etaMinutesUnit,
+      hoursUnit: l10n.etaHoursUnit,
     );
     return SingleChildScrollView(
       controller: controller,
@@ -352,7 +355,7 @@ class TransferDetail extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Transfer details', style: text.headlineSmall),
+          Text(context.l10n.transferDetails, style: text.headlineSmall),
           const SizedBox(height: 8),
           Text(
             '${transfer.peerName} · ${formatSize(transfer.totalBytes)}',
@@ -361,7 +364,7 @@ class TransferDetail extends StatelessWidget {
           if (transfer.isActive) ...[
             const SizedBox(height: 16),
             Semantics(
-              label: 'Transfer progress',
+              label: context.l10n.transferProgress,
               value:
                   '${(transfer.progress * 100).round()} percent'
                   '$progressDetails',
@@ -376,7 +379,7 @@ class TransferDetail extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => confirmCancel(context, ref, transfer),
               icon: const Icon(Icons.cancel_outlined),
-              label: const Text('Cancel transfer'),
+              label: Text(context.l10n.cancelTransfer),
             ),
           ],
           if (transfer.status == TransferStatus.completed) ...[
@@ -406,6 +409,34 @@ class TransferDetail extends StatelessWidget {
                   : Text(formatSize(file.size), style: text.bodySmall),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Route target for `/history/:id`. Deep links and system Back now work for
+/// transfer details on compact screens; the two-pane layout selects inline.
+class TransferDetailScreen extends ConsumerWidget {
+  const TransferDetailScreen({required this.id, super.key});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final transfers = ref.watch(transfersProvider).value ?? const <Transfer>[];
+    Transfer? transfer;
+    for (final candidate in transfers) {
+      if (candidate.id == id) transfer = candidate;
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.l10n.transferDetails)),
+      body: SafeArea(
+        child: transfer == null
+            ? Center(child: Text(context.l10n.noTransfers))
+            : WiContentWidth(
+                child: TransferDetail(transfer: transfer, ref: ref),
+              ),
       ),
     );
   }

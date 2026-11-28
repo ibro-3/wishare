@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models/transfer.dart';
 import '../../core/platform/reveal.dart';
 import '../../core/theme/wishare_type.dart';
+import '../l10n.dart';
 
 /// Actions for a completed incoming transfer: reveal the saved folder and,
 /// when there is exactly one file, open it in the system's default app.
@@ -31,7 +32,7 @@ class OpenTransferActions extends StatelessWidget {
             directory,
           ),
           icon: const Icon(Icons.folder_open_outlined),
-          label: const Text('Open folder'),
+          label: Text(context.l10n.openFolder),
         ),
         if (files.length == 1)
           FilledButton.tonalIcon(
@@ -47,7 +48,10 @@ class OpenTransferActions extends StatelessWidget {
               await _open(context, () => RevealInFolder.openFile(path), path);
             },
             icon: const Icon(Icons.open_in_new),
-            label: Text('Open file', style: context.emphasizedText.labelLarge),
+            label: Text(
+              context.l10n.openFile,
+              style: context.emphasizedText.labelLarge,
+            ),
           ),
       ],
     );
@@ -61,7 +65,9 @@ class OpenTransferActions extends StatelessWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final opened = await action();
     if (!opened && context.mounted) {
-      messenger?.showSnackBar(SnackBar(content: Text('Could not open $path')));
+      messenger?.showSnackBar(
+        SnackBar(content: Text(context.l10n.couldNotOpen(path))),
+      );
     }
   }
 }

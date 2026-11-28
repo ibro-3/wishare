@@ -10,6 +10,7 @@ import 'app.dart';
 import 'core/platform/android_background.dart';
 import 'core/platform/desktop_platform.dart';
 import 'core/platform/notifications.dart';
+import 'core/platform/pairing_links.dart';
 import 'core/platform/share_intent.dart';
 
 Future<void> main() async {
@@ -28,7 +29,8 @@ Future<void> main() async {
   }
   WidgetsBinding.instance.addObserver(AppLifecycle());
   await Notifications.initialize();
-  ShareIntents.onFiles = (_) => appRouter.go('/send');
+  ShareIntents.onFiles = (_) => appRouter.goNamed('send');
   runApp(const ProviderScope(child: WishareApp()));
+  await PairingLinks(appRouter).initialize();
   await ShareIntents.initialize();
 }

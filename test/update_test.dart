@@ -110,7 +110,7 @@ void main() {
     expect(info!.version, nextVersion);
     expect(info.releaseNotes, 'New things');
     expect(info.downloadUrl, 'https://example.test/linux.zip');
-    expect(info.downloadLabel, 'Download');
+    expect(info.asset, isNotNull);
   });
 
   test('an older release yields no update', () async {
@@ -150,7 +150,7 @@ void main() {
     ).checkLatest();
     expect(info!.asset, isNull);
     expect(info.downloadUrl, contains('/releases/tag/v$nextVersion'));
-    expect(info.downloadLabel, 'View release');
+    expect(info.asset, isNull);
   });
 
   test('HTTP and JSON failures surface as update exceptions', () async {

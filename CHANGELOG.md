@@ -1,5 +1,61 @@
 # Changelog
 
+## Unreleased
+
+- Localization: English and Arabic (RTL) UI strings now come from generated
+  `AppLocalizations` ARB files. A **Language** control in Appearance persists the
+  chosen locale, and the same locale drives desktop tray menu text and incoming
+  offer notifications. Plurals, placeholders and `intl` time formatting replace
+  hand-built English sentences, including transfer-rate and ETA units. Screen
+  goldens now include an Arabic RTL variant.
+- Deep links: `wishare://pair?...` is registered on Android and parsed into a
+  prefilled `/scan` form, where the fingerprint is still confirmed before
+  pairing. Routes now have names, unknown paths show a recoverable error page,
+  and navigation call sites use `goNamed`/`pushNamed`.
+- Responsive: the shell's compact/medium decision now uses `LayoutBuilder`, so
+  resizing a desktop window moves the bar/rail correctly. Long lists and forms
+  are centred with a maximum width, and the Send device list becomes a lazy
+  grid when the window is wide enough.
+- Navigation: each destination now owns its stack via `StatefulShellRoute`;
+  transfer details are a `/history/:id` route with working Back, while the
+  wide-screen two-pane layout still selects inline. Routes are named and
+  unknown paths show a recoverable error page.
+- M3 polish: the Pair FAB opens an expressive menu (Scan / Show my code /
+  Enter manually), empty states gain a decorative abstract shape, and the app
+  bar shows a device-identity shortcut alongside the update-badged Settings
+  action. No third hero moment was added.
+
+- Send and Receive now share one progress row with the measured rate, ETA and
+  semantics, so both tabs describe a transfer the same way.
+- The Send tab shows a persistent drop area and a file list with per-item
+  removal and **Clear all**; validation errors use the M3 error-container role
+  pair. A completed send stays on Send and leaves selection ready for the next
+  transfer.
+- The Receive tab's empty state offers a **Pair a device** shortcut, pending
+  offers list the actual file names, and active transfers expose rate/ETA.
+- Fixed a chunking bug that prevented files larger than 256 KiB from being
+  sent, and made in-flight offset mismatches resume instead of failing.
+- Hardened the receiver: bounded request bodies and declared transfer sizes,
+  rate-limited PIN attempts, restricted chunk writes to manifest paths, and
+  bound the HTTPS listener to the same LAN address used for discovery.
+- Pairing requests now flag fingerprints supplied by the sender's header as
+  unverified in the approval prompt instead of presenting them as TLS-observed.
+- Reused one HTTPS connection per peer instead of a TLS handshake per chunk,
+  moved folder scanning off the UI isolate, and applied the emphasized type
+  style to the extended FAB label.
+- Refined contrast levels so medium/high never reduce a role pair's readability
+  and added measured WCAG ratio tests across several seed colors.
+- Release CI now derives the version from the tag and `pubspec.yaml`, runs the
+  format/analyze/test gates before any build, and generates throwaway Android
+  signing credentials per run instead of committing them. CI uploads a coverage
+  report.
+- Replaced the Settings `ExpansionTile`: material_ui 1.11.1's implementation is
+  incompatible with Flutter 3.50's Expansible and threw when the connection-help
+  section was scrolled into view.
+- Added real-screen goldens (Send, Receive, History in light/dark/high contrast
+  and RTL) plus interaction tests for accepting/declining offers and changing
+  appearance settings.
+
 ## v0.5.0 — everyday sharing
 
 - Desktop drag-and-drop on the Send tab: files and folders can be dropped

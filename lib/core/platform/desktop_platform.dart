@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/legacy.dart';
 import 'package:window_manager/legacy.dart';
 
+import '../../shared/l10n.dart';
+
 /// Desktop shell setup: window sizing plus a system-tray icon and menu.
 /// Close-to-tray interception is implemented: the window hides and the tray
 /// keeps a visible "Show Wishare" affordance plus an explicit exit action.
@@ -28,6 +30,8 @@ abstract final class DesktopPlatform {
           startMinimized = decoded['startMinimized'] is bool
               ? decoded['startMinimized'] as bool
               : false;
+          final localeCode = decoded['locale'] as String?;
+          if (localeCode != null) setAppLocale(localeFromCode(localeCode));
         }
       } on Object {
         // Corrupt settings must not prevent the window from appearing.
@@ -62,9 +66,9 @@ abstract final class DesktopPlatform {
       await trayManager.setContextMenu(
         Menu(
           items: [
-            MenuItem(key: 'show', label: 'Show Wishare'),
+            MenuItem(key: 'show', label: currentL10n.trayShow),
             MenuItem.separator(),
-            MenuItem(key: 'exit', label: 'Exit'),
+            MenuItem(key: 'exit', label: currentL10n.trayExit),
           ],
         ),
       );

@@ -12,14 +12,6 @@ import 'wishare_type.dart';
 /// from their surface tones using HCT (the same space Material uses).
 enum WiContrast { standard, medium, high }
 
-extension WiContrastLabel on WiContrast {
-  String get label => switch (this) {
-    WiContrast.standard => 'Standard',
-    WiContrast.medium => 'Medium',
-    WiContrast.high => 'High',
-  };
-}
-
 abstract final class WishareTheme {
   /// Baseline-style seed. My design decision: a violet brand seed so the
   /// static fallback is recognisably Wishare before dynamic colour is active.
@@ -54,10 +46,39 @@ abstract final class WishareTheme {
       );
     }
 
+    double contrast(Color a, Color b) {
+      final first = a.computeLuminance();
+      final second = b.computeLuminance();
+      final lighter = first > second ? first : second;
+      final darker = first > second ? second : first;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    /// M3 publishes 3:1 (medium) and 7:1 (high) contrast levels. Flutter has
+    /// no contrast-level API, so this mapping moves foreground tones toward
+    /// those targets: pick the strongest of the original color and the two
+    /// tonal extremes against the actual container color, which keeps every
+    /// role pair at least as readable as the standard scheme. The exact tone
+    /// candidates are my design decision, not M3 token values.
+    Color bestForeground(Color source, Color container) {
+      // Include the original role color so a contrast level can never make a
+      // pair worse than the standard scheme.
+      final candidates = [source, stronger(source, 8), stronger(source, 100)];
+      return candidates.reduce(
+        (best, candidate) =>
+            contrast(candidate, container) > contrast(best, container)
+            ? candidate
+            : best,
+      );
+    }
+
     return scheme.copyWith(
       onSurface: stronger(scheme.onSurface, foregroundTone),
       onSurfaceVariant: stronger(scheme.onSurfaceVariant, mutedTone),
-      onPrimary: stronger(scheme.onPrimary, dark ? 10 : 98),
+      onPrimary: bestForeground(scheme.onPrimary, scheme.primary),
+      onSecondary: bestForeground(scheme.onSecondary, scheme.secondary),
+      onTertiary: bestForeground(scheme.onTertiary, scheme.tertiary),
+      onError: bestForeground(scheme.onError, scheme.error),
       onPrimaryContainer: stronger(scheme.onPrimaryContainer, dark ? 90 : 10),
       onSecondaryContainer: stronger(
         scheme.onSecondaryContainer,

@@ -7,14 +7,28 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/network/protocol.dart';
 import '../../core/network/wishare_client.dart';
 import '../../core/state/providers.dart';
+import '../../shared/l10n.dart';
+import '../../shared/widgets/content_width.dart';
 
 class ScanScreen extends ConsumerStatefulWidget {
   // Route parameters are passed in rather than looked up in initState:
   // GoRouterState.of(context) depends on the modal scope before mount.
-  const ScanScreen({this.host, this.port, super.key});
+  const ScanScreen({
+    this.host,
+    this.port,
+    this.name,
+    this.pin,
+    this.fingerprint,
+    this.manual = false,
+    super.key,
+  });
 
   final String? host;
   final String? port;
+  final String? name;
+  final String? pin;
+  final String? fingerprint;
+  final bool manual;
 
   @override
   ConsumerState<ScanScreen> createState() => _ScanScreenState();
@@ -51,7 +65,9 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     super.initState();
     _host.text = widget.host ?? '';
     _port.text = widget.port ?? '${WiProtocol.port}';
-    _manual = !_cameraSupported || _host.text.isNotEmpty;
+    _pin.text = widget.pin ?? '';
+    _fingerprint.text = widget.fingerprint ?? '';
+    _manual = widget.manual || !_cameraSupported || _host.text.isNotEmpty;
   }
 
   @override
@@ -71,20 +87,22 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan pairing code'),
+        title: Text(context.l10n.scanTitle),
         actions: [
           if (_cameraSupported)
             IconButton(
-              tooltip: _manual ? 'Scan a code' : 'Enter details manually',
+              tooltip: _manual
+                  ? context.l10n.scanCodeTooltip
+                  : context.l10n.enterDetailsManually,
               icon: Icon(_manual ? Icons.qr_code_scanner : Icons.keyboard),
               onPressed: () => setState(() => _manual = !_manual),
             ),
           // The generator screen is where the other device displays the code
           // this camera needs. M3 app bars carry up to two trailing buttons.
           IconButton(
-            tooltip: 'Show my code',
+            tooltip: context.l10n.showMyCode,
             icon: const Icon(Icons.qr_code_outlined),
-            onPressed: () => context.push('/pair'),
+            onPressed: () => context.pushNamed('pair'),
           ),
         ],
       ),
@@ -110,7 +128,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   Icon(Icons.qr_code_scanner, size: 48, color: scheme.primary),
                   const SizedBox(height: 12),
                   Text(
-                    'Camera unavailable',
+                    context.l10n.cameraUnavailable,
                     style: text.titleMedium,
                     textAlign: TextAlign.center,
                   ),
@@ -123,7 +141,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => setState(() => _manual = true),
-                    child: const Text('Enter details manually'),
+                    child: Text(context.l10n.enterDetailsManually),
                   ),
                 ],
               ),
@@ -152,7 +170,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             color: Theme.of(context).colorScheme.surfaceContainer,
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Point the camera at the pairing code shown on the other device.',
+              context.l10n.scanInstruction,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -162,69 +180,72 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   }
 
   Widget _manualForm(BuildContext context, ColorScheme scheme, TextTheme text) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Enter pairing details', style: text.headlineSmall),
-          const SizedBox(height: 8),
-          Text(
-            _cameraSupported
-                ? 'Read the PIN and fingerprint from the other device’s pairing screen.'
-                : 'Camera scanning is unavailable on this platform. Ask the '
-                      'receiving device to show its pairing code, then enter its '
-                      'IP address, PIN and fingerprint below.',
-            style: text.bodySmall,
-          ),
-          const SizedBox(height: 24),
-          TextField(
-            controller: _host,
-            decoration: const InputDecoration(labelText: 'IP address'),
-            keyboardType: TextInputType.url,
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _port,
-            decoration: const InputDecoration(labelText: 'Port'),
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _pin,
-            decoration: const InputDecoration(labelText: '6-digit PIN'),
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _fingerprint,
-            decoration: const InputDecoration(
-              labelText: 'Certificate fingerprint',
+    return WiContentWidth(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.l10n.enterPairingDetails, style: text.headlineSmall),
+            const SizedBox(height: 8),
+            Text(
+              _cameraSupported
+                  ? context.l10n.manualIntro
+                  : context.l10n.noCameraIntro,
+              style: text.bodySmall,
             ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _fetchFingerprint,
-            icon: const Icon(Icons.verified_user_outlined),
-            label: const Text('Fetch fingerprint from device'),
-          ),
-          if (_error != null) ...[
+            const SizedBox(height: 24),
+            TextField(
+              controller: _host,
+              decoration: InputDecoration(labelText: context.l10n.ipAddress),
+              keyboardType: TextInputType.url,
+            ),
             const SizedBox(height: 16),
-            Text(_error!, style: text.bodySmall?.copyWith(color: scheme.error)),
+            TextField(
+              controller: _port,
+              decoration: InputDecoration(labelText: context.l10n.port),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _pin,
+              decoration: InputDecoration(labelText: context.l10n.pinLabel),
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _fingerprint,
+              decoration: InputDecoration(
+                labelText: context.l10n.certificateFingerprintLabel,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _fetchFingerprint,
+              icon: const Icon(Icons.verified_user_outlined),
+              label: Text(context.l10n.fetchFingerprint),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                style: text.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _busy ? null : _pairManually,
+              child: _busy
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(context.l10n.pair),
+            ),
           ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _busy ? null : _pairManually,
-            child: _busy
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Pair'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -250,7 +271,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   Future<void> _fetchFingerprint() async {
     setState(() => _error = null);
     if (!_usableHost(_host.text.trim())) {
-      setState(() => _error = 'Enter the other device’s LAN IPv4 address');
+      setState(() => _error = context.l10n.enterLanAddress);
       return;
     }
     try {
@@ -262,33 +283,33 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       setState(() => _fingerprint.text = fingerprint);
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not reach device: $error');
+      setState(() => _error = context.l10n.fetchFailed(error));
     }
   }
 
   Future<void> _pairManually() async {
     final fingerprint = normaliseFingerprint(_fingerprint.text.trim());
     if (!isValidFingerprint(fingerprint)) {
-      setState(
-        () => _error = 'Enter a valid 64-character certificate fingerprint',
-      );
+      setState(() => _error = context.l10n.validFingerprint);
       return;
     }
     final host = _host.text.trim();
     if (!_usableHost(host)) {
-      setState(() => _error = 'Enter the other device’s LAN IPv4 address');
+      setState(() => _error = context.l10n.enterLanAddress);
       return;
     }
     final port = int.tryParse(_port.text.trim());
     if (port == null || port <= 0 || port > 65535) {
-      setState(() => _error = 'Enter a valid port number');
+      setState(() => _error = context.l10n.validPort);
       return;
     }
     await _confirm(
       PairingPayload(
         host: host,
         port: port,
-        name: 'Wishare device',
+        name: (widget.name?.trim().isNotEmpty ?? false)
+            ? widget.name!.trim()
+            : context.l10n.defaultDeviceName,
         fingerprint: fingerprint,
         pin: _pin.text.trim(),
       ),
@@ -300,22 +321,23 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Connect to this device?'),
+        title: Text(dialogContext.l10n.connectTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Name: ${payload.name}'),
-            Text('Address: ${payload.host}:${payload.port}'),
+            Text(dialogContext.l10n.nameField(payload.name)),
+            Text(dialogContext.l10n.addressField(payload.host, payload.port)),
             const SizedBox(height: 8),
             Text(
-              'Certificate ${abbreviateFingerprint(payload.fingerprint)}',
+              dialogContext.l10n.certificateFingerprintShort(
+                abbreviateFingerprint(payload.fingerprint),
+              ),
               style: Theme.of(dialogContext).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Only continue if this fingerprint matches the one shown on the '
-              'other device.',
+              dialogContext.l10n.confirmFingerprintWarning,
               style: Theme.of(dialogContext).textTheme.bodySmall,
             ),
           ],
@@ -323,11 +345,11 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(dialogContext.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Connect'),
+            child: Text(dialogContext.l10n.connect),
           ),
         ],
       ),
@@ -342,13 +364,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
       final messenger = ScaffoldMessenger.of(context);
       context.pop();
       messenger.showSnackBar(
-        const SnackBar(content: Text('Device paired successfully')),
+        SnackBar(content: Text(context.l10n.pairedSuccessfully)),
       );
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Pairing failed: $error';
+        _error = context.l10n.pairingFailed(error);
         _manual = true;
       });
     }

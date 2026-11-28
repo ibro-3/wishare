@@ -1,10 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/transfer.dart';
 import '../../core/state/providers.dart';
 import '../../core/theme/wishare_type.dart';
 import '../../shared/format.dart';
+import '../../shared/l10n.dart';
+import '../../shared/widgets/content_width.dart';
+import '../../shared/widgets/transfer_empty_state.dart';
+import '../../shared/widgets/transfer_progress.dart';
 import 'transfers_screen.dart' show confirmCancel;
 
 class ReceiveScreen extends ConsumerWidget {
@@ -22,152 +27,162 @@ class ReceiveScreen extends ConsumerWidget {
           transfer.status != TransferStatus.offered;
     }).toList();
 
-    if (pending.isEmpty && active.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.inbox_outlined,
-                size: 72,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Nothing to receive yet',
-                style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Incoming transfers from paired devices will appear here. '
-                'You decide whether to accept each one.',
-                style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
-    return ListView(
-      key: const PageStorageKey<String>('receive'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-      children: [
-        if (pending.isNotEmpty) ...[
-          Text('Waiting for your approval', style: text.titleMedium),
-          const SizedBox(height: 8),
-          for (final transfer in pending)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: scheme.tertiaryContainer,
-                          foregroundColor: scheme.onTertiaryContainer,
-                          child: const Icon(Icons.download),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'From ${transfer.peerName}',
-                            style: text.titleMedium,
+    if (pending.isEmpty && active.isEmpty) {
+      // The screen is also mounted in widget tests without a GoRouter, so the
+      // pairing shortcut is only offered when a router is actually available.
+      final router = GoRouter.maybeOf(context);
+      return TransferEmptyState(
+        icon: Icons.inbox_outlined,
+        title: context.l10n.nothingToReceive,
+        message: context.l10n.receiveEmptyMessage,
+        actionLabel: router == null ? null : context.l10n.pairADevice,
+        onAction: router == null ? null : () => router.pushNamed('pair'),
+      );
+    }
+
+    return WiContentWidth(
+      child: ListView(
+        key: const PageStorageKey<String>('receive'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+        children: [
+          if (pending.isNotEmpty) ...[
+            Text(
+              context.l10n.waitingApproval,
+              style: context.emphasizedText.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            for (final transfer in pending)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: scheme.tertiaryContainer,
+                            foregroundColor: scheme.onTertiaryContainer,
+                            child: const Icon(Icons.download),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${transfer.files.length} items · ${formatSize(transfer.totalBytes)}',
-                      style: text.bodySmall,
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => ref
-                              .read(networkProvider.notifier)
-                              .declineTransfer(transfer.id),
-                          child: const Text('Decline'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            textStyle: context.emphasizedText.labelLarge,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              context.l10n.fromPeer(transfer.peerName),
+                              style: text.titleMedium,
+                            ),
                           ),
-                          onPressed: () => ref
-                              .read(networkProvider.notifier)
-                              .acceptTransfer(
-                                transfer.id,
-                                ref
-                                        .read(settingsProvider)
-                                        .value
-                                        ?.downloadDirectory ??
-                                    '',
-                              ),
-                          child: const Text('Accept'),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _fileSummary(context, transfer),
+                        style: text.bodySmall,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () => ref
+                                .read(networkProvider.notifier)
+                                .declineTransfer(transfer.id),
+                            child: Text(context.l10n.decline),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              textStyle: context.emphasizedText.labelLarge,
+                            ),
+                            onPressed: () => ref
+                                .read(networkProvider.notifier)
+                                .acceptTransfer(
+                                  transfer.id,
+                                  ref
+                                          .read(settingsProvider)
+                                          .value
+                                          ?.downloadDirectory ??
+                                      '',
+                                ),
+                            child: Text(context.l10n.accept),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            const SizedBox(height: 16),
+          ],
+          if (active.isNotEmpty) ...[
+            Text(
+              context.l10n.receivingNow,
+              style: context.emphasizedText.titleMedium,
             ),
-          const SizedBox(height: 16),
-        ],
-        if (active.isNotEmpty) ...[
-          Text('Receiving now', style: text.titleMedium),
-          const SizedBox(height: 8),
-          for (final transfer in active)
-            Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: scheme.tertiaryContainer,
-                  foregroundColor: scheme.onTertiaryContainer,
-                  child: const Icon(Icons.download),
-                ),
-                title: Text(transfer.peerName, style: text.titleMedium),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 4),
-                    Text(
-                      '${(transfer.progress * 100).toStringAsFixed(0)}% · '
-                      '${formatSize(transfer.transferredBytes)} of '
-                      '${formatSize(transfer.totalBytes)}',
-                      style: text.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Semantics(
-                      label: 'Receiving from ${transfer.peerName}',
-                      value:
-                          '${(transfer.progress * 100).round()} percent, '
-                          '${formatSize(transfer.transferredBytes)} of '
-                          '${formatSize(transfer.totalBytes)}',
-                      child: LinearProgressIndicator(value: transfer.progress),
-                    ),
-                  ],
-                ),
-                trailing: IconButton(
-                  tooltip: 'Cancel transfer',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => confirmCancel(context, ref, transfer),
+            const SizedBox(height: 8),
+            for (final transfer in active)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: scheme.tertiaryContainer,
+                            foregroundColor: scheme.onTertiaryContainer,
+                            child: const Icon(Icons.download),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              transfer.peerName,
+                              style: text.titleMedium,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.l10n.cancelTransfer,
+                            icon: const Icon(Icons.close),
+                            onPressed: () =>
+                                confirmCancel(context, ref, transfer),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      TransferProgress(
+                        progress: transfer.progress,
+                        transferredBytes: transfer.transferredBytes,
+                        totalBytes: transfer.totalBytes,
+                        speed: transfer.speedBytesPerSecond,
+                        phase: context.l10n.phaseReceiving,
+                        semanticsLabel: context.l10n.receivingProgress(
+                          transfer.peerName,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+          ],
         ],
-      ],
+      ),
     );
+  }
+
+  /// Show the actual files being offered, with an overflow count for large
+  /// transfers, followed by the total size.
+  String _fileSummary(BuildContext context, Transfer transfer) {
+    final names = transfer.files.map((entry) => entry.relativePath).toList();
+    final preview = names.take(3).toList();
+    final hidden = names.length - preview.length;
+    return [
+      if (preview.isNotEmpty) preview.join(', '),
+      if (hidden > 0) context.l10n.moreItems(hidden),
+      formatSize(transfer.totalBytes),
+    ].join(' · ');
   }
 }

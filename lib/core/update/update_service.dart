@@ -56,8 +56,6 @@ class UpdateInfo {
   /// My design decision (not in M3): no matching build means we open the
   /// release page instead of a broken download link.
   String get downloadUrl => asset?.url ?? releaseUrl;
-
-  String get downloadLabel => asset == null ? 'View release' : 'Download';
 }
 
 /// Reads the newest stable GitHub release.

@@ -14,6 +14,8 @@ import '../../core/theme/wishare_theme.dart';
 import '../../core/theme/wishare_type.dart';
 import '../../core/update/update_service.dart';
 import '../../core/version.dart';
+import '../../shared/l10n.dart';
+import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/loading_indicator.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -30,7 +32,7 @@ class SettingsScreen extends ConsumerWidget {
     if (settings == null) {
       // Keep the app bar (and its back button) while settings load.
       return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
+        appBar: AppBar(title: Text(context.l10n.settingsTitle)),
         body: const Center(child: WiLoadingIndicator()),
       );
     }
@@ -53,13 +55,19 @@ class SettingsScreen extends ConsumerWidget {
           : ' · ${checked.hour.toString().padLeft(2, '0')}:'
                 '${checked.minute.toString().padLeft(2, '0')}';
       return switch (updateState.status) {
-        UpdateStatus.checking => 'Checking for updates…',
-        UpdateStatus.available =>
-          'Version ${updateState.info?.version ?? '?'} is available$time',
-        UpdateStatus.upToDate => 'Up to date · Wishare $WiVersion.current$time',
-        UpdateStatus.error =>
-          'Couldn’t check · ${updateState.error ?? 'try again'}',
-        UpdateStatus.idle => 'Wishare $WiVersion.current',
+        UpdateStatus.checking => context.l10n.updateChecking,
+        UpdateStatus.available => context.l10n.updateAvailableShort(
+          updateState.info?.version ?? '?',
+          time,
+        ),
+        UpdateStatus.upToDate => context.l10n.updateUpToDate(
+          WiVersion.current,
+          time,
+        ),
+        UpdateStatus.error => context.l10n.updateCheckError(
+          updateState.error ?? context.l10n.retry,
+        ),
+        UpdateStatus.idle => context.l10n.updateIdle(WiVersion.current),
       };
     }
 
@@ -71,15 +79,15 @@ class SettingsScreen extends ConsumerWidget {
         final id = await AndroidDownloads.enqueue(
           url: info.downloadUrl,
           fileName: info.asset!.name,
-          title: 'Wishare ${info.version}',
+          title: context.l10n.downloadTitle(info.version),
         );
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               id == null
-                  ? 'Couldn’t start the download'
-                  : 'Downloading ${info.version} · see your Downloads',
+                  ? context.l10n.downloadStartFailed
+                  : context.l10n.downloadStarted(info.version),
             ),
           ),
         );
@@ -88,7 +96,7 @@ class SettingsScreen extends ConsumerWidget {
       final uri = Uri.tryParse(info.downloadUrl);
       if (uri == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Download link is unavailable')),
+          SnackBar(content: Text(context.l10n.downloadLinkUnavailable)),
         );
         return;
       }
@@ -99,13 +107,13 @@ class SettingsScreen extends ConsumerWidget {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
         if (!launched && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Couldn’t open the download page')),
+            SnackBar(content: Text(context.l10n.downloadOpenFailed)),
           );
         }
       } on Object {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Couldn’t open the download page')),
+            SnackBar(content: Text(context.l10n.downloadOpenFailed)),
           );
         }
       }
@@ -118,7 +126,7 @@ class SettingsScreen extends ConsumerWidget {
           final dialogScheme = Theme.of(dialogContext).colorScheme;
           final dialogText = Theme.of(dialogContext).textTheme;
           final notes = info.releaseNotes.isEmpty
-              ? 'A new version of Wishare is ready to download.'
+              ? dialogContext.l10n.releaseNotesFallback
               : info.releaseNotes;
           return AlertDialog(
             // Not a hero moment: the product already has two, and M3 says one
@@ -132,7 +140,7 @@ class SettingsScreen extends ConsumerWidget {
                 color: dialogScheme.onPrimaryContainer,
               ),
             ),
-            title: Text('Update available · ${info.version}'),
+            title: Text(dialogContext.l10n.updateDialogTitle(info.version)),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 240),
               child: SingleChildScrollView(
@@ -147,7 +155,7 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(updateProvider.notifier).dismiss();
                   Navigator.pop(dialogContext);
                 },
-                child: const Text('Later'),
+                child: Text(dialogContext.l10n.later),
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -159,7 +167,9 @@ class SettingsScreen extends ConsumerWidget {
                 },
                 icon: const Icon(Icons.open_in_new, size: 20),
                 label: Text(
-                  info.downloadLabel,
+                  info.asset == null
+                      ? dialogContext.l10n.viewRelease
+                      : dialogContext.l10n.downloadLabel,
                   style: dialogContext.emphasizedText.labelLarge,
                 ),
               ),
@@ -178,15 +188,15 @@ class SettingsScreen extends ConsumerWidget {
         case UpdateStatus.available:
           if (state.info != null) showUpdateDialog(state.info!);
         case UpdateStatus.upToDate:
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('You’re on the latest version')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(context.l10n.latestVersion)));
         case UpdateStatus.error:
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text('Couldn’t check for updates'),
+              content: Text(context.l10n.checkFailed),
               action: SnackBarAction(
-                label: 'Retry',
+                label: context.l10n.retry,
                 onPressed: () => checkForUpdates(),
               ),
             ),
@@ -206,7 +216,7 @@ class SettingsScreen extends ConsumerWidget {
               Icons.system_update_outlined,
               color: scheme.onSurfaceVariant,
             ),
-            title: const Text('Software update'),
+            title: Text(context.l10n.softwareUpdate),
             subtitle: Text(updateSubtitle()),
             trailing: updateState.status == UpdateStatus.available
                 ? const Icon(Icons.chevron_right)
@@ -235,7 +245,7 @@ class SettingsScreen extends ConsumerWidget {
                     onPressed: checkForUpdates,
                     icon: const Icon(Icons.refresh, size: 20),
                     label: Text(
-                      'Check now',
+                      context.l10n.checkNow,
                       style: context.emphasizedText.labelLarge,
                     ),
                   ),
@@ -249,7 +259,9 @@ class SettingsScreen extends ConsumerWidget {
                     onPressed: () => openDownload(updateState.info!),
                     icon: const Icon(Icons.download, size: 20),
                     label: Text(
-                      updateState.info!.downloadLabel,
+                      updateState.info!.asset == null
+                          ? context.l10n.viewRelease
+                          : context.l10n.downloadLabel,
                       style: context.emphasizedText.labelLarge,
                     ),
                   ),
@@ -258,8 +270,8 @@ class SettingsScreen extends ConsumerWidget {
           ),
           Divider(indent: 16, endIndent: 16, color: scheme.outlineVariant),
           SwitchListTile(
-            title: const Text('Check on startup'),
-            subtitle: const Text('Contacts GitHub for new releases'),
+            title: Text(context.l10n.checkOnStartup),
+            subtitle: Text(context.l10n.contactsGithub),
             value: settings.autoUpdateCheck,
             onChanged: (value) =>
                 update((s) => s.copyWith(autoUpdateCheck: value)),
@@ -268,176 +280,201 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
 
-    final view = ListView(
-      key: const PageStorageKey<String>('settings'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-      children: [
-        _section('This device', text),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                title: const Text('Device name'),
-                subtitle: Text(settings.deviceName),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => _editName(context, ref, settings),
-              ),
-              if (identity != null)
+    final view = WiContentWidth(
+      child: ListView(
+        key: const PageStorageKey<String>('settings'),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+        children: [
+          _section(context.l10n.sectionThisDevice, text),
+          Card(
+            child: Column(
+              children: [
                 ListTile(
-                  title: const Text('Certificate fingerprint'),
+                  title: Text(context.l10n.deviceNameTitle),
+                  subtitle: Text(settings.deviceName),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: () => _editName(context, ref, settings),
+                ),
+                if (identity != null)
+                  ListTile(
+                    title: Text(context.l10n.certificateFingerprintLabel),
+                    subtitle: Text(
+                      abbreviateFingerprint(identity.fingerprint, edge: 16),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          _section(context.l10n.sectionUpdates, text),
+          updatesCard(),
+          _section(context.l10n.sectionAppearance, text),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.l10n.theme, style: text.titleSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<ThemeMode>(
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text(context.l10n.themeSystem),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text(context.l10n.themeLight),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text(context.l10n.themeDark),
+                      ),
+                    ],
+                    selected: {settings.themeMode},
+                    onSelectionChanged: (value) {
+                      if (value.isNotEmpty) {
+                        update((s) => s.copyWith(themeMode: value.first));
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  Text(context.l10n.language, style: text.titleSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                        value: 'system',
+                        label: Text(context.l10n.languageSystem),
+                      ),
+                      const ButtonSegment(value: 'en', label: Text('English')),
+                      const ButtonSegment(value: 'ar', label: Text('العربية')),
+                    ],
+                    selected: {settings.locale ?? 'system'},
+                    onSelectionChanged: (value) {
+                      if (value.isEmpty) return;
+                      final selected = value.first;
+                      update(
+                        (s) => s.copyWith(
+                          locale: selected == 'system' ? null : selected,
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  SwitchListTile(
+                    title: Text(context.l10n.dynamicColor),
+                    subtitle: Text(context.l10n.dynamicColorSubtitle),
+                    value: settings.dynamicColor,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(dynamicColor: value)),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(context.l10n.contrast, style: text.titleSmall),
+                  const SizedBox(height: 8),
+                  SegmentedButton<WiContrast>(
+                    segments: [
+                      for (final level in WiContrast.values)
+                        ButtonSegment(
+                          value: level,
+                          label: Text(switch (level) {
+                            WiContrast.standard =>
+                              context.l10n.contrastStandard,
+                            WiContrast.medium => context.l10n.contrastMedium,
+                            WiContrast.high => context.l10n.contrastHigh,
+                          }),
+                        ),
+                    ],
+                    selected: {settings.contrast},
+                    onSelectionChanged: (value) {
+                      if (value.isNotEmpty) {
+                        update((s) => s.copyWith(contrast: value.first));
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _section(context.l10n.sectionSharing, text),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(context.l10n.downloadFolder),
                   subtitle: Text(
-                    abbreviateFingerprint(identity.fingerprint, edge: 16),
+                    settings.downloadDirectory ?? context.l10n.notSet,
+                  ),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      final uri = await FilePicker.pickDirectory();
+                      final path = uri != null && uri.scheme == 'file'
+                          ? uri.toFilePath()
+                          : null;
+                      if (path != null) {
+                        await update(
+                          (s) => s.copyWith(downloadDirectory: path),
+                        );
+                      }
+                    },
+                    child: Text(context.l10n.change),
                   ),
                 ),
-            ],
-          ),
-        ),
-        _section('Updates', text),
-        updatesCard(),
-        _section('Appearance', text),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Theme', style: text.titleSmall),
-                const SizedBox(height: 8),
-                SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {settings.themeMode},
-                  onSelectionChanged: (value) {
-                    if (value.isNotEmpty) {
-                      update((s) => s.copyWith(themeMode: value.first));
-                    }
-                  },
-                ),
-                const SizedBox(height: 20),
                 SwitchListTile(
-                  title: const Text('Dynamic colour'),
-                  subtitle: const Text('Use colours from the system theme'),
-                  value: settings.dynamicColor,
+                  title: Text(context.l10n.deviceDiscovery),
+                  subtitle: Text(context.l10n.deviceDiscoverySubtitle),
+                  value: settings.discoveryEnabled,
                   onChanged: (value) =>
-                      update((s) => s.copyWith(dynamicColor: value)),
+                      update((s) => s.copyWith(discoveryEnabled: value)),
                 ),
-                const SizedBox(height: 12),
-                Text('Contrast', style: text.titleSmall),
-                const SizedBox(height: 8),
-                SegmentedButton<WiContrast>(
-                  segments: [
-                    for (final level in WiContrast.values)
-                      ButtonSegment(value: level, label: Text(level.label)),
-                  ],
-                  selected: {settings.contrast},
-                  onSelectionChanged: (value) {
-                    if (value.isNotEmpty) {
-                      update((s) => s.copyWith(contrast: value.first));
-                    }
-                  },
+                SwitchListTile(
+                  title: Text(context.l10n.broadcastPresence),
+                  subtitle: Text(context.l10n.broadcastPresenceSubtitle),
+                  value: settings.broadcastEnabled,
+                  onChanged: (value) =>
+                      update((s) => s.copyWith(broadcastEnabled: value)),
+                ),
+                SwitchListTile(
+                  title: Text(context.l10n.notifications),
+                  value: settings.notificationsEnabled,
+                  onChanged: (value) =>
+                      update((s) => s.copyWith(notificationsEnabled: value)),
+                ),
+                SwitchListTile(
+                  title: Text(context.l10n.startMinimized),
+                  value: settings.startMinimized,
+                  onChanged: (value) =>
+                      update((s) => s.copyWith(startMinimized: value)),
                 ),
               ],
             ),
           ),
-        ),
-        _section('Sharing', text),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: const Text('Download folder'),
-                subtitle: Text(settings.downloadDirectory ?? 'Not set'),
-                trailing: TextButton(
-                  onPressed: () async {
-                    final uri = await FilePicker.pickDirectory();
-                    final path = uri != null && uri.scheme == 'file'
-                        ? uri.toFilePath()
-                        : null;
-                    if (path != null) {
-                      await update((s) => s.copyWith(downloadDirectory: path));
-                    }
-                  },
-                  child: const Text('Change'),
-                ),
-              ),
-              SwitchListTile(
-                title: const Text('Device discovery'),
-                subtitle: const Text('Find and show nearby devices'),
-                value: settings.discoveryEnabled,
-                onChanged: (value) =>
-                    update((s) => s.copyWith(discoveryEnabled: value)),
-              ),
-              SwitchListTile(
-                title: const Text('Broadcast presence'),
-                subtitle: const Text('Let other devices find this one'),
-                value: settings.broadcastEnabled,
-                onChanged: (value) =>
-                    update((s) => s.copyWith(broadcastEnabled: value)),
-              ),
-              SwitchListTile(
-                title: const Text('Notifications'),
-                value: settings.notificationsEnabled,
-                onChanged: (value) =>
-                    update((s) => s.copyWith(notificationsEnabled: value)),
-              ),
-              SwitchListTile(
-                title: const Text('Start minimized (desktop)'),
-                value: settings.startMinimized,
-                onChanged: (value) =>
-                    update((s) => s.copyWith(startMinimized: value)),
-              ),
-            ],
+          _section(context.l10n.sectionConnectionHelp, text),
+          // `ExpansionTile` from material_ui 1.11.1 writes a PageStorage value
+          // that Flutter 3.50's Expansible reads as a bool, which crashes once
+          // this section scrolls into view. A plain disclosure avoids it.
+          _ConnectionHelpCard(advice: _connectionAdvice(context), text: text),
+          const SizedBox(height: 16),
+          Text(
+            context.l10n.appVersionFooter(WiVersion.current),
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            textAlign: TextAlign.center,
           ),
-        ),
-        _section('Connection help', text),
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.security_outlined),
-            title: const Text('If devices cannot see each other'),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Text(_connectionAdvice(), style: text.bodySmall),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Wishare ${WiVersion.current} · local network only',
-          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(context.l10n.settingsTitle)),
       body: SafeArea(child: view),
     );
   }
 
-  String _connectionAdvice() {
-    if (Platform.isWindows) {
-      return 'Allow Wishare through Windows Defender Firewall on private '
-          'networks. Inbound TCP 45821 and UDP 45821/5353 must be permitted. '
-          'Both devices must be on the same network.';
-    }
-    if (Platform.isLinux) {
-      return 'Allow UDP 45821 and 5353 and TCP 45821 in your firewall '
-          '(for example: sudo ufw allow 45821/udp). If multicast is filtered, '
-          'use the QR code or enter the other device’s IP address manually.';
-    }
-    return 'Keep both devices on the same Wi-Fi network and disable mobile '
-        'data during setup. If discovery is filtered, scan the pairing code '
-        'or enter the other device’s IP address manually.';
+  String _connectionAdvice(BuildContext context) {
+    if (Platform.isWindows) return context.l10n.connectionAdviceWindows;
+    if (Platform.isLinux) return context.l10n.connectionAdviceLinux;
+    return context.l10n.connectionAdviceMobile;
   }
 
   Widget _section(String title, TextTheme text) => Padding(
@@ -455,20 +492,22 @@ class SettingsScreen extends ConsumerWidget {
       final saved = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Device name'),
+          title: Text(context.l10n.deviceNameTitle),
           content: TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(
+              labelText: context.l10n.deviceNameLabel,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save'),
+              child: Text(context.l10n.save),
             ),
           ],
         ),
@@ -483,5 +522,48 @@ class SettingsScreen extends ConsumerWidget {
     } finally {
       controller.dispose();
     }
+  }
+}
+
+class _ConnectionHelpCard extends StatefulWidget {
+  const _ConnectionHelpCard({required this.advice, required this.text});
+
+  final String advice;
+  final TextTheme text;
+
+  @override
+  State<_ConnectionHelpCard> createState() => _ConnectionHelpCardState();
+}
+
+class _ConnectionHelpCardState extends State<_ConnectionHelpCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: Icon(
+              Icons.security_outlined,
+              color: scheme.onSurfaceVariant,
+            ),
+            title: Text(context.l10n.connectionHelpTitle),
+            trailing: Icon(
+              _expanded ? Icons.expand_less : Icons.expand_more,
+              color: scheme.onSurfaceVariant,
+            ),
+            onTap: () => setState(() => _expanded = !_expanded),
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(widget.advice, style: widget.text.bodySmall),
+            ),
+        ],
+      ),
+    );
   }
 }

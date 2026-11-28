@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/crypto/certificate_manager.dart';
@@ -15,10 +15,15 @@ import '../../core/network/wishare_client.dart';
 import '../../core/platform/share_intent.dart';
 import '../../core/state/providers.dart';
 import '../../core/theme/wishare_motion.dart';
+import '../../core/theme/wishare_shape.dart';
 import '../../core/theme/wishare_theme.dart';
 import '../../shared/format.dart';
+import '../../shared/l10n.dart';
+import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/directional_icon.dart';
+import '../../shared/widgets/selected_files_card.dart';
 import '../../shared/widgets/spring_reveal.dart';
+import '../../shared/widgets/transfer_progress.dart';
 
 class SendScreen extends ConsumerStatefulWidget {
   // The router passes this in; looking up GoRouterState.of(context) from
@@ -101,186 +106,188 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       onDragDone: _addDropped,
       child: Stack(
         children: [
-          SingleChildScrollView(
-            key: const PageStorageKey<String>('send'),
-            // Leave room for the navigation bar and the pairing FAB above it.
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Files and folders', style: text.titleMedium),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickFiles,
-                        icon: const Icon(Icons.attach_file),
-                        label: const Text('Files'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickFolder,
-                        icon: const Icon(Icons.folder_open),
-                        label: const Text('Folder'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_selected.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Nothing selected yet',
-                      style: text.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  )
-                else
-                  Card(
-                    child: Column(
-                      children: [
-                        for (final entry in _selected.take(12))
-                          ListTile(
-                            leading: Icon(
-                              entry.isDirectory
-                                  ? Icons.folder
-                                  : Icons.insert_drive_file_outlined,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            title: Text(
-                              entry.relativePath,
-                              style: text.bodyMedium,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: entry.isDirectory
-                                ? null
-                                : Text(
-                                    formatSize(entry.size),
-                                    style: text.bodySmall,
-                                  ),
-                          ),
-                        if (_selected.length > 12)
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(
-                              '+ ${_selected.length - 12} more',
-                              style: text.bodySmall,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Text('Total: ${formatSize(total)}', style: text.labelLarge),
-                if (_progress > 0) ...[
-                  const SizedBox(height: 20),
-                  Semantics(
-                    label: 'Sending progress',
-                    value:
-                        '${(_progress * 100).round()} percent$_progressDetails',
-                    child: LinearProgressIndicator(value: _progress),
-                  ),
+          WiContentWidth(
+            maxWidth: 960,
+            child: SingleChildScrollView(
+              key: const PageStorageKey<String>('send'),
+              // Leave room for the navigation bar and the pairing FAB above it.
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.l10n.filesAndFolders, style: text.titleMedium),
                   const SizedBox(height: 8),
-                  Text(
-                    '${(_progress * 100).toStringAsFixed(0)}%$_progressDetails',
-                    style: text.bodySmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickFiles,
+                          icon: const Icon(Icons.attach_file),
+                          label: Text(context.l10n.files),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _pickFolder,
+                          icon: const Icon(Icons.folder_open),
+                          label: Text(context.l10n.folder),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-                if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(
-                    _error!,
-                    style: text.bodySmall?.copyWith(color: scheme.error),
-                  ),
-                ],
-                if (_selected.isNotEmpty && !_busy) ...[
+                  if (_selected.isEmpty)
+                    _dropZone(scheme: scheme, text: text)
+                  else
+                    SelectedFilesCard(
+                      entries: _selected,
+                      enabled: !_busy,
+                      onRemove: _removeSelected,
+                      onClear: _clearSelected,
+                    ),
                   const SizedBox(height: 12),
                   Text(
-                    'Tap a device below to send these items',
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
+                    context.l10n.totalSize(formatSize(total)),
+                    style: text.labelLarge,
                   ),
-                ],
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Text('Send to', style: text.titleMedium),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'Scan again',
-                      icon: _scanning
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.radar_outlined),
-                      onPressed: _scanning ? null : _scanAgain,
+                  if (_progress > 0) ...[
+                    const SizedBox(height: 20),
+                    TransferProgress(
+                      progress: _progress,
+                      transferredBytes: _transferred,
+                      totalBytes: _totalBytes,
+                      speed: _speed,
+                      phase: _status,
+                      semanticsLabel: context.l10n.sendingProgress,
                     ),
                   ],
-                ),
-                if (_scanning)
-                  Semantics(
-                    label: 'Scanning nearby devices',
-                    child: Text(
-                      'Scanning nearby devices…',
-                      style: text.bodySmall,
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    _errorBanner(scheme: scheme, text: text),
+                  ],
+                  if (_selected.isNotEmpty && !_busy) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      context.l10n.tapDeviceHint,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                  )
-                else if (_lastScan != null)
-                  Text(
-                    'Last scan: ${TimeOfDay.fromDateTime(_lastScan!).format(context)}',
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Text(context.l10n.sendTo, style: text.titleMedium),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: context.l10n.scanAgain,
+                        icon: _scanning
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.radar_outlined),
+                        onPressed: _scanning ? null : _scanAgain,
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 8),
-                if (networkError != null && networkError.isNotEmpty)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
+                  if (_scanning)
+                    Semantics(
+                      label: context.l10n.scanningDevicesSemantics,
                       child: Text(
-                        'Discovery: $networkError',
-                        style: text.bodySmall?.copyWith(color: scheme.error),
+                        context.l10n.scanningDevices,
+                        style: text.bodySmall,
+                      ),
+                    )
+                  else if (_lastScan != null)
+                    Text(
+                      context.l10n.lastScan(
+                        DateFormat.jm(context.l10n.localeName)
+                            .format(_lastScan!),
+                      ),
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                if (networkError != null && networkError.isNotEmpty)
                   const SizedBox(height: 8),
-                if (devices.isEmpty)
-                  Semantics(
-                    label: 'No devices found. Use the Pair button to add one.',
-                    child: Card(
+                  if (networkError != null && networkError.isNotEmpty)
+                    Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
-                          'No devices found yet. '
-                          'Use the Pair button to add one.',
-                          style: text.bodySmall,
+                          context.l10n.discoveryError(networkError),
+                          style: text.bodySmall?.copyWith(color: scheme.error),
                         ),
                       ),
                     ),
-                  )
-                else
-                  for (final peer in devices)
-                    _deviceCard(
-                      peer,
-                      scheme: scheme,
-                      text: text,
-                      reveal: peer.id == _celebratedPeerId && !reduceMotion,
+                  if (networkError != null && networkError.isNotEmpty)
+                    const SizedBox(height: 8),
+                  if (devices.isEmpty)
+                    Semantics(
+                      label: context.l10n.noDevicesSemantics,
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            context.l10n.noDevices,
+                            style: text.bodySmall,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        // From the responsive-layout skill: use a lazy grid when
+                        // the parent has room, so peers do not stretch into one
+                        // full-width row each. My design decision: 840dp and a
+                        // 320dp max cross-axis extent.
+                        if (constraints.maxWidth < 840) {
+                          return Column(
+                            children: [
+                              for (final peer in devices)
+                                _deviceCard(
+                                  peer,
+                                  scheme: scheme,
+                                  text: text,
+                                  reveal:
+                                      peer.id == _celebratedPeerId &&
+                                      !reduceMotion,
+                                ),
+                            ],
+                          );
+                        }
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 320,
+                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 8,
+                                childAspectRatio: 3.5,
+                              ),
+                          itemCount: devices.length,
+                          itemBuilder: (context, index) {
+                            final peer = devices[index];
+                            return _deviceCard(
+                              peer,
+                              scheme: scheme,
+                              text: text,
+                              reveal:
+                                  peer.id == _celebratedPeerId && !reduceMotion,
+                            );
+                          },
+                        );
+                      },
                     ),
-              ],
+                ],
+              ),
             ),
           ),
           if (_dragging)
@@ -293,7 +300,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          'Drop files or folders to send',
+                          context.l10n.dropOverlay,
                           style: text.titleMedium,
                           textAlign: TextAlign.center,
                         ),
@@ -330,18 +337,76 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (!mounted) return;
       setState(() {
         _dragging = false;
-        _error = 'Could not read dropped items: $error';
+        _error = context.l10n.dropReadError(error);
       });
     }
   }
 
-  /// Phase, rate and estimated time as one compact suffix for the progress
-  /// row. Empty pieces are omitted so an unknown rate never shows "0 B/s".
-  String get _progressDetails => formatProgressDetails(
-    speed: _speed,
-    remainingBytes: _totalBytes - _transferred,
-    phase: _status,
-  );
+  /// From M3: a low-emphasis container groups the intake affordance so it is
+  /// visible before anything is selected. My design decision (not in M3):
+  /// the 12dp corner step and the upload icon.
+  Widget _dropZone({required ColorScheme scheme, required TextTheme text}) {
+    return Semantics(
+      label: context.l10n.dropZoneSemantics,
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(WiRadius.medium),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.upload_file, size: 32, color: scheme.onSurfaceVariant),
+            const SizedBox(height: 8),
+            Text(
+              context.l10n.dropZoneText,
+              style: text.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// From M3: validation errors use the `error container` role pair, not a
+  /// bare coloured label. My design decision (not in M3): the 8dp corner step.
+  Widget _errorBanner({required ColorScheme scheme, required TextTheme text}) {
+    return Semantics(
+      label: context.l10n.errorSemantics,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(WiRadius.small),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 20, color: scheme.onErrorContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _error ?? '',
+                style: text.bodySmall?.copyWith(color: scheme.onErrorContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _removeSelected(int index) {
+    setState(() {
+      if (index < _selected.length) _selected.removeAt(index);
+    });
+  }
+
+  void _clearSelected() {
+    setState(_selected.clear);
+  }
 
   Widget _deviceCard(
     Peer peer, {
@@ -363,11 +428,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         title: Semantics(
           label:
               '${peer.name}, '
-              '${peer.isPaired ? 'paired device' : 'nearby device'}',
+              '${peer.isPaired ? context.l10n.pairedDevice : context.l10n.nearbyDevice}',
           child: Text(peer.name, style: text.titleMedium),
         ),
         subtitle: Semantics(
-          label: 'Address ${peer.endpoint}',
+          label: context.l10n.deviceAddress(peer.endpoint),
           child: Text(peer.endpoint, style: text.bodySmall),
         ),
         // Paired rows send on tap; unpaired rows pair inline.
@@ -378,7 +443,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 // Waiting on a human at the other end: let the sender bail out.
                 onPressed: () => _cancelPair(),
                 icon: const Icon(Icons.close, size: 16),
-                label: const Text('Cancel'),
+                label: Text(context.l10n.cancel),
               )
             : OutlinedButton(
                 // No QR and no PIN: the receiver approves a request in its UI.
@@ -387,7 +452,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 onPressed: _pairingIds.isNotEmpty
                     ? null
                     : () => _requestPair(peer),
-                child: const Text('Pair'),
+                child: Text(context.l10n.pair),
               ),
         onTap: peer.isPaired && !_busy ? () => _choose(peer) : null,
       ),
@@ -409,7 +474,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       setState(() => _lastScan = DateTime.now());
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Scan failed: $error');
+      setState(() => _error = context.l10n.scanFailed(error));
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -417,9 +482,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   void _cancelPair() {
     ref.read(networkProvider.notifier).cancelPairRequest();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Pairing request cancelled')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.pairingCancelled)));
   }
 
   Future<void> _requestPair(Peer peer) async {
@@ -427,12 +491,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final messenger = ScaffoldMessenger.of(context);
     if (fingerprint == null || !isValidFingerprint(fingerprint)) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No verified fingerprint for this device. Use Pair → scan code '
-            'or enter its details manually.',
-          ),
-        ),
+        SnackBar(content: Text(context.l10n.noVerifiedFingerprint)),
       );
       return;
     }
@@ -441,14 +500,18 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       await ref.read(networkProvider.notifier).requestPairWith(peer);
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('Paired with ${peer.name}')),
+        SnackBar(content: Text(context.l10n.pairedWith(peer.name))),
       );
     } on PairRequestException catch (error) {
       if (!mounted || error.status == 'cancelled') return;
-      messenger.showSnackBar(SnackBar(content: Text('Could not pair: $error')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.l10n.couldNotPair(error))),
+      );
     } on Object catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('Could not pair: $error')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(context.l10n.couldNotPair(error))),
+      );
     } finally {
       if (mounted) setState(() => _pairingIds.remove(peer.id));
     }
@@ -484,15 +547,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       setState(() => _selected.addAll(entries));
     } on Object catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not read folder: $error');
+      setState(() => _error = context.l10n.folderReadError(error));
     }
   }
 
   void _choose(Peer peer) {
     if (_selected.isEmpty) {
-      setState(
-        () => _error = 'Choose files or a folder first, then tap a device.',
-      );
+      setState(() => _error = context.l10n.chooseFilesFirst);
       return;
     }
     _send(peer);
@@ -506,9 +567,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       _transferred = 0;
       _totalBytes = 0;
       _speed = 0;
-      _status = 'Connecting';
+      _status = context.l10n.phaseConnecting;
     });
     Transfer? transfer;
+    WishareClient? client;
     try {
       final identity = await ref.read(identityProvider.future);
       final settings = await ref.read(settingsProvider.future);
@@ -521,7 +583,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       );
       if (!mounted) return;
       setState(() => _totalBytes = manifest.totalBytes);
-      final client = WishareClient(
+      client = WishareClient(
         host: peer.address,
         port: peer.port,
         expectedFingerprint: peer.certificateFingerprint ?? '',
@@ -544,10 +606,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       await ref.read(transfersProvider.notifier).upsert(activeTransfer);
       await client.sendManifest(manifest);
       if (!mounted) return;
-      setState(() => _status = 'Waiting for the receiver');
+      setState(() => _status = context.l10n.phaseWaitingReceiver);
       await client.waitForAccept(transferId);
       if (!mounted) return;
-      setState(() => _status = 'Transferring');
+      setState(() => _status = context.l10n.phaseTransferring);
       ref
           .read(transfersProvider.notifier)
           .upsert(activeTransfer.copyWith(status: TransferStatus.transferring));
@@ -584,12 +646,17 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               finishedAt: DateTime.now(),
             ),
           );
+      // The shell's transfer listener shows the completion dialog, so stay on
+      // Send and clear the selection instead of bouncing to another tab.
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      context.go('/receive');
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Transfer complete')),
-      );
+      setState(() {
+        _busy = false;
+        _selected.clear();
+        _progress = 0;
+        _transferred = 0;
+        _speed = 0;
+        _status = null;
+      });
     } on Object catch (error) {
       final message = _transferErrorMessage(error);
       final failed = transfer?.copyWith(
@@ -603,16 +670,18 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = 'Transfer failed: $message';
+        _error = context.l10n.transferFailed(message);
       });
+    } finally {
+      client?.dispose();
     }
   }
 
   String _transferErrorMessage(Object error) {
     if (error is TransferDeclinedException) {
       return error.status == 'cancelled'
-          ? 'The receiver cancelled the transfer'
-          : 'The receiver declined the transfer';
+          ? context.l10n.receiverCancelled
+          : context.l10n.receiverDeclined;
     }
     return error.toString();
   }

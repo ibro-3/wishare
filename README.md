@@ -13,12 +13,29 @@ Implemented:
 
 - Drag-and-drop file and folder intake on desktop, transfer rate and ETA on
   progress indicators, and "Open folder" / "Open file" actions for completed
-  incoming transfers.
+  incoming transfers. The Send tab has a persistent drop area, a removable
+  selection with **Clear all** and inline error messages; the Receive tab has
+  a pairing shortcut in its empty state and lists file names on pending
+  offers. Both tabs share the same accessible progress row.
 - Three top-level destinations (Send, Receive, History) with an M3 navigation
   rail from 600dp up and a bottom bar below that. History can be filtered by
   direction, and Settings remains a trailing app-bar action.
 - Accessibility semantics for device rows and progress, with automated
   tap-target and contrast guideline tests for the main screens.
+- Localization: all UI strings live in `lib/l10n/*.arb` (English template and
+  Arabic). The Appearance section has a Language switch (System / English /
+  العربية); the chosen locale also localizes the desktop tray menu and Android
+  offer notifications. Regenerate classes with `flutter pub get`.
+- Pairing links: `wishare://pair?host=…&port=…&name=…&pin=…&fp=…` opens the app
+  (Android), prefills manual entry under `/scan`, and still requires a
+  fingerprint confirmation. Unknown paths land on a "Page not found" screen
+  with a shortcut back to Send.
+- Adaptive layout: the 600dp bar/rail switch follows the parent width via
+  `LayoutBuilder`; content is centred with a maximum width and the device list
+  becomes a grid on wide windows.
+- Per-branch navigation: `StatefulShellRoute` keeps a stack per destination;
+  transfer details are linkable as `/history/:id` and Back returns to History.
+  The Pair FAB opens an expressive three-action menu.
 
 - Update manager: checks the latest stable GitHub release once on startup
   (cached for 15 minutes, opt-out via Settings) and on demand. A small badge
@@ -186,8 +203,9 @@ lib/features        Devices, pairing, send, receive, transfers, settings UI
   `SpringSimulation` (Flutter has no motion physics library — my design
   decision). Spatial springs drive geometry; effects springs (damping 1.0)
   drive opacity and never overshoot. There are exactly **two hero moments**:
-  the first peer appearing in Send, and the first completed transfer. No
-  stagger or choreography timings are invented.
+  the first peer appearing in Send, and the first completed transfer. The Pair
+  FAB menu and the static empty-state silhouettes are ordinary components, not
+  hero moments. No stagger or choreography timings are invented.
 - **Transitions and RTL:** top-level destinations use the M3 top-level quick
   fade with the published legacy tokens — 400ms emphasized decelerate on
   enter, 200ms emphasized accelerate on exit. The incoming screen fades in
@@ -209,8 +227,9 @@ lib/features        Devices, pairing, send, receive, transfers, settings UI
   and the use of Flutter's automated tap-target/contrast guidelines as a gate;
   no hardware screen-reader audit was performed.
 - **Golden tests:** `test/golden_test.dart` snapshots the theme showcase in
-  light, dark and high contrast. Regenerate with
-  `flutter test --update-goldens test/golden_test.dart`.
+  light, dark and high contrast; `test/screen_golden_test.dart` snapshots the
+  real Send, Receive and History screens, including dark, high-contrast and RTL
+  variants. Regenerate with `flutter test --update-goldens`.
 - **Loading indicator:** M3's seven-shape morphing indicator (48dp container,
   38dp active indicator) is implemented in `WiLoadingIndicator` with spring
   segments and no morphing under reduced motion. Flutter has no `MaterialShapes`

@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/network/protocol.dart';
 import '../../core/state/providers.dart';
 import '../../core/theme/wishare_type.dart';
+import '../../shared/l10n.dart';
 import '../../shared/widgets/loading_indicator.dart';
 
 class PairingScreen extends ConsumerWidget {
@@ -18,10 +19,11 @@ class PairingScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Show pairing code')),
+      appBar: AppBar(title: Text(context.l10n.showPairingCode)),
       body: network.when(
         loading: () => const WiLoadingIndicator(),
-        error: (error, _) => Center(child: Text('Network error: $error')),
+        error: (error, _) =>
+            Center(child: Text(context.l10n.networkError(error))),
         data: (state) {
           final payload = state.qrPayload;
           return Center(
@@ -34,15 +36,13 @@ class PairingScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Let the other device scan this code',
+                      context.l10n.letOtherScan,
                       style: text.headlineSmall,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Generate this code on the device that will receive '
-                      'files, then scan it from the sending device. It carries '
-                      'this device’s LAN address and certificate fingerprint.',
+                      context.l10n.pairingIntro,
                       style: text.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -52,7 +52,7 @@ class PairingScreen extends ConsumerWidget {
                         onPressed: () => ref
                             .read(networkProvider.notifier)
                             .generatePairingCode(),
-                        child: const Text('Generate pairing code'),
+                        child: Text(context.l10n.generatePairingCode),
                       )
                     else ...[
                       Container(
@@ -70,7 +70,7 @@ class PairingScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'Or enter this PIN',
+                        context.l10n.orEnterPin,
                         style: text.labelLarge,
                         textAlign: TextAlign.center,
                       ),
@@ -85,7 +85,9 @@ class PairingScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Certificate ${abbreviateFingerprint(payload.fingerprint)}',
+                        context.l10n.certificateFingerprintShort(
+                          abbreviateFingerprint(payload.fingerprint),
+                        ),
                         style: text.bodySmall,
                         textAlign: TextAlign.center,
                       ),
@@ -95,11 +97,11 @@ class PairingScreen extends ConsumerWidget {
                             .read(networkProvider.notifier)
                             .generatePairingCode(),
                         icon: const Icon(Icons.refresh),
-                        label: const Text('New code'),
+                        label: Text(context.l10n.newCode),
                       ),
                       TextButton(
                         onPressed: () => context.pop(),
-                        child: const Text('Done'),
+                        child: Text(context.l10n.done),
                       ),
                     ],
                   ],
