@@ -38,7 +38,8 @@ Implemented:
   The Pair FAB opens an expressive three-action menu.
 
 - Update manager: checks the latest stable GitHub release once on startup
-  (cached for 15 minutes, opt-out via Settings) and on demand. A small badge
+  (opt-out via Settings) and on demand. There are no daily or weekly checks and
+  no passive cache. A small badge
   on the Settings icon marks an available update; the Updates card in Settings
   shows version, release notes and a Download button for the current platform.
   On Android the APK is enqueued in the system DownloadManager (background
@@ -243,7 +244,8 @@ lib/features        Devices, pairing, send, receive, transfers, settings UI
   `label large` (primary actions), icons are 20dp, dialogs use 28dp corners,
   and the check indicator uses the loading indicator at 24dp (inside M3's
   24–240dp flexible range). My design decisions (not in M3): GitHub Releases
-  as the source, a 10s timeout, a 15-minute passive cache, Android's
+  as the source, a 10s timeout, a startup-only passive check with no timer or
+  cache, Android's
   DownloadManager for APKs (browser on desktop, no in-app installer), and a
   240dp cap on release notes. The passive check never shows a dialog and no
   third hero moment was added.

@@ -192,6 +192,23 @@ void main() {
       expect(service.calls, enabled ? 1 : 0);
     }
   });
+
+  test('passive checks have no daily, weekly or cached re-check', () async {
+    final service = _CountingUpdateService();
+    final container = ProviderContainer(
+      overrides: [
+        updateServiceProvider.overrideWithValue(service),
+        settingsProvider.overrideWith(() => _FixedSettingsController(true)),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(settingsProvider.future);
+    final notifier = container.read(updateProvider.notifier);
+    await notifier.checkSilently();
+    await notifier.checkSilently();
+    expect(service.calls, 2);
+  });
 }
 
 class _FixedSettingsController extends SettingsController {

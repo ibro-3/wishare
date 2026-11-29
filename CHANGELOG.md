@@ -24,6 +24,9 @@
   Enter manually), empty states gain a decorative abstract shape, and the app
   bar shows a device-identity shortcut alongside the update-badged Settings
   action. No third hero moment was added.
+- Update checks are startup-only: the 15-minute passive cache is gone, so each
+  app start performs one check, and the Settings toggle still disables it.
+  There are no daily or weekly timers.
 
 - Send and Receive now share one progress row with the measured rate, ETA and
   semantics, so both tabs describe a transfer the same way.

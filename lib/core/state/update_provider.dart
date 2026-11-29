@@ -46,23 +46,17 @@ final updateProvider = AsyncNotifierProvider<UpdateController, UpdateState>(
 );
 
 class UpdateController extends AsyncNotifier<UpdateState> {
-  /// My design decision (not in M3): passive checks are cached for 15 minutes
-  /// so startup does not hit the network on every fast restart. Manual checks
-  /// always force a fresh request.
-  static const cacheDuration = Duration(minutes: 15);
-
+  /// My design decision (not in M3): the only passive check happens once at
+  /// app startup, and it can be disabled in Settings. There are no daily or
+  /// weekly timers, and no time-based cache that can suppress a startup check.
+  /// Manual `Check now` always performs a fresh request.
   bool _inFlight = false;
-  DateTime? _lastAttempt;
 
   @override
   Future<UpdateState> build() async => const UpdateState();
 
   Future<void> checkSilently() async {
     if (ref.read(settingsProvider).value?.autoUpdateCheck != true) return;
-    final last = _lastAttempt;
-    if (last != null && DateTime.now().difference(last) < cacheDuration) {
-      return;
-    }
     await _check(silent: true);
   }
 
@@ -71,7 +65,6 @@ class UpdateController extends AsyncNotifier<UpdateState> {
   Future<void> _check({required bool silent}) async {
     if (_inFlight) return;
     _inFlight = true;
-    _lastAttempt = DateTime.now();
     final previous = state.value ?? const UpdateState();
     state = AsyncData(previous.copyWith(status: UpdateStatus.checking));
     try {
