@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/crypto/certificate_manager.dart';
 import '../../core/models/peer.dart';
 import '../../core/models/transfer.dart';
+import '../../core/network/discovery.dart';
 import '../../core/network/protocol.dart';
 import '../../core/network/transfer_coordinator.dart';
 import '../../core/network/wishare_client.dart';
@@ -19,6 +22,7 @@ import '../../core/theme/wishare_shape.dart';
 import '../../core/theme/wishare_theme.dart';
 import '../../shared/format.dart';
 import '../../shared/l10n.dart';
+import '../../shared/widgets/browser_share_dialog.dart';
 import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/directional_icon.dart';
 import '../../shared/widgets/selected_files_card.dart';
@@ -51,6 +55,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   double _speed = 0;
   String? _error;
   String? _status;
+  String? _retryTransferId;
+  Peer? _lastPeer;
+  Transfer? _activeTransfer;
+  Completer<void>? _pauseCompleter;
+  bool get _paused => _pauseCompleter != null;
 
   @override
   void initState() {
@@ -58,6 +67,13 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     // peersProvider is usually still AsyncLoading here, so only remember the
     // requested id and resolve it against the paired list in build().
     _requestedPeerId = widget.peerId;
+    final queued = ref.read(resendFilesProvider);
+    if (queued.isNotEmpty) {
+      _addEntries(
+        queued.where((entry) => File(entry.absolutePath).existsSync()),
+      );
+      ref.read(resendFilesProvider.notifier).clear();
+    }
     for (final path in ShareIntents.takePending()) {
       if (!File(path).existsSync()) continue;
       _selected.add(
@@ -72,6 +88,17 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // "Send again" from History can arrive while this branch is already
+    // mounted, so listen as well as seeding on first mount.
+    ref.listen(resendFilesProvider, (previous, next) {
+      if (next.isEmpty || !mounted) return;
+      setState(
+        () => _addEntries(
+          next.where((entry) => File(entry.absolutePath).existsSync()),
+        ),
+      );
+      ref.read(resendFilesProvider.notifier).clear();
+    });
     final peers = ref.watch(peersProvider).value ?? const <Peer>[];
     final networkError = ref.watch(networkProvider).value?.error;
     // One list for every known device: paired first, then the peer requested
@@ -151,6 +178,14 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                     context.l10n.totalSize(formatSize(total)),
                     style: text.labelLarge,
                   ),
+                  if (_selected.isNotEmpty && !_busy) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _shareViaBrowser,
+                      icon: const Icon(Icons.language),
+                      label: Text(context.l10n.shareViaBrowser),
+                    ),
+                  ],
                   if (_progress > 0) ...[
                     const SizedBox(height: 20),
                     TransferProgress(
@@ -160,6 +195,18 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                       speed: _speed,
                       phase: _status,
                       semanticsLabel: context.l10n.sendingProgress,
+                      action: _busy
+                          ? IconButton(
+                              tooltip: _paused
+                                  ? context.l10n.resumeTransfer
+                                  : context.l10n.pauseTransfer,
+                              icon: Icon(
+                                _paused ? Icons.play_arrow : Icons.pause,
+                                color: scheme.primary,
+                              ),
+                              onPressed: _togglePause,
+                            )
+                          : null,
                     ),
                   ],
                   if (_error != null) ...[
@@ -233,9 +280,42 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                       child: Card(
                         child: Padding(
                           padding: const EdgeInsets.all(16),
-                          child: Text(
-                            context.l10n.noDevices,
-                            style: text.bodySmall,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                context.l10n.noDevices,
+                                style: text.titleSmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                context.l10n.noDevicesHint,
+                                style: text.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: _scanAgain,
+                                    icon: const Icon(Icons.radar_outlined),
+                                    label: Text(context.l10n.scanAgain),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => context.pushNamed(
+                                      'settings',
+                                      queryParameters: {'section': 'connection'},
+                                    ),
+                                    icon: const Icon(Icons.help_outline),
+                                    label: Text(
+                                      context.l10n.openConnectionHelp,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -330,7 +410,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       if (!mounted) return;
       setState(() {
         _dragging = false;
-        _selected.addAll(entries);
+        _addEntries(entries);
         _error = null;
       });
     } on Object catch (error) {
@@ -344,7 +424,8 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   /// From M3: a low-emphasis container groups the intake affordance so it is
   /// visible before anything is selected. My design decision (not in M3):
-  /// the 12dp corner step and the upload icon.
+  /// the 20dp corner step (largeIncreased) makes this hero intake surface
+  /// feel distinct and expressive, per M3 Expressive shape scale.
   Widget _dropZone({required ColorScheme scheme, required TextTheme text}) {
     return Semantics(
       label: context.l10n.dropZoneSemantics,
@@ -352,7 +433,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(WiRadius.medium),
+          borderRadius: BorderRadius.circular(WiRadius.largeIncreased),
           border: Border.all(color: scheme.outlineVariant),
         ),
         child: Column(
@@ -392,10 +473,57 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 style: text.bodySmall?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
+            if (_retryTransferId != null && _lastPeer != null && !_busy)
+              TextButton(
+                onPressed: () => _send(_lastPeer!),
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onErrorContainer,
+                ),
+                child: Text(context.l10n.retryTransfer),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  /// Adding the same file twice (drag-drop, picker or folder collection) used
+  /// to create duplicate rows. Key on the absolute path, which is unique per
+  /// file even when the relative paths differ across folders.
+  void _addEntries(Iterable<SelectedEntry> entries) {
+    final known = _selected.map((entry) => entry.absolutePath).toSet();
+    for (final entry in entries) {
+      if (known.add(entry.absolutePath)) _selected.add(entry);
+    }
+  }
+
+  /// Pause holds the sender just before the next chunk, so the receiver only
+  /// sees a slow sender (no protocol change). The transfer keeps its id, and
+  /// resuming continues from the exact byte offset already acknowledged.
+  Future<void> _togglePause() async {
+    final wasPaused = _paused;
+    setState(() {
+      if (wasPaused) {
+        _pauseCompleter!.complete();
+        _pauseCompleter = null;
+        _status = context.l10n.phaseTransferring;
+      } else {
+        _pauseCompleter = Completer<void>();
+        _status = context.l10n.phasePaused;
+      }
+    });
+    final transfer = _activeTransfer;
+    if (transfer != null) {
+      await ref.read(transfersProvider.notifier).upsert(
+        transfer.copyWith(
+          status: wasPaused
+              ? TransferStatus.transferring
+              : TransferStatus.paused,
+          transferredBytes: _transferred,
+          speedBytesPerSecond: wasPaused ? _speed : 0,
+        ),
+      );
+    }
   }
 
   void _removeSelected(int index) {
@@ -406,6 +534,42 @@ class _SendScreenState extends ConsumerState<SendScreen> {
 
   void _clearSelected() {
     setState(_selected.clear);
+  }
+
+  /// Host the selected files on this device's HTTPS server and show a QR/link
+  /// that a browser on the same LAN can open — no app needed on the receiver.
+  Future<void> _shareViaBrowser() async {
+    final files = _selected
+        .where((entry) => !entry.isDirectory)
+        .map(
+          (entry) => (
+            relativePath: entry.relativePath,
+            absolutePath: entry.absolutePath,
+          ),
+        )
+        .toList();
+    if (files.isEmpty) return;
+    try {
+      final state = await ref.read(networkProvider.future);
+      final identity = await ref.read(identityProvider.future);
+      final address = state.discovery.localAddress == '127.0.0.1'
+          ? await DiscoveryService.preferredLocalAddress()
+          : state.discovery.localAddress;
+      final share = state.server.createShare(files);
+      final url = '${WiProtocol.scheme}://$address:${state.server.port}'
+          '/share/${share.id}?code=${share.code}';
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (_) => BrowserShareDialog(
+          url: url,
+          fingerprint: identity.fingerprint,
+        ),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _error = context.l10n.networkError(error));
+    }
   }
 
   Widget _deviceCard(
@@ -521,16 +685,15 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     final files = await FilePicker.pickFiles();
     if (files.isEmpty || !mounted) return;
     setState(() {
-      for (final file in files) {
-        if (file.path == null) continue;
-        _selected.add(
-          SelectedEntry(
-            relativePath: file.name,
-            absolutePath: file.path!,
-            size: file.lengthSync() ?? 0,
-          ),
-        );
-      }
+      _addEntries([
+        for (final file in files)
+          if (file.path != null)
+            SelectedEntry(
+              relativePath: file.name,
+              absolutePath: file.path!,
+              size: file.lengthSync() ?? 0,
+            ),
+      ]);
     });
   }
 
@@ -544,7 +707,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     try {
       final entries = await coordinator.collect([path]);
       if (!mounted) return;
-      setState(() => _selected.addAll(entries));
+      setState(() => _addEntries(entries));
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _error = context.l10n.folderReadError(error));
@@ -562,12 +725,16 @@ class _SendScreenState extends ConsumerState<SendScreen> {
   Future<void> _send(Peer peer) async {
     setState(() {
       _busy = true;
+      _lastPeer = peer;
       _error = null;
       _progress = 0;
       _transferred = 0;
       _totalBytes = 0;
       _speed = 0;
       _status = context.l10n.phaseConnecting;
+      _activeTransfer = null;
+      _pauseCompleter?.complete();
+      _pauseCompleter = null;
     });
     Transfer? transfer;
     WishareClient? client;
@@ -575,7 +742,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       final identity = await ref.read(identityProvider.future);
       final settings = await ref.read(settingsProvider.future);
       final coordinator = TransferCoordinator(settings);
-      final transferId = const Uuid4().newId();
+      // Reuse the failed transfer id so the receiver can resume from staged
+      // bytes instead of starting a fresh transfer.
+      final transferId = _retryTransferId ?? const Uuid4().newId();
       final manifest = await coordinator.buildManifest(
         entries: _selected,
         identity: identity,
@@ -589,6 +758,12 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         expectedFingerprint: peer.certificateFingerprint ?? '',
         senderId: identity.id,
         token: peer.sessionToken ?? '',
+        sessionKey: peer.sessionKey,
+        onReconnect: () {
+          if (mounted) {
+            setState(() => _status = context.l10n.reconnecting);
+          }
+        },
       );
       // Keep one Transfer instance so createdAt never churns; every later
       // update is a copyWith of this original object.
@@ -603,6 +778,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         status: TransferStatus.connecting,
       );
       transfer = activeTransfer;
+      _activeTransfer = activeTransfer;
       await ref.read(transfersProvider.notifier).upsert(activeTransfer);
       await client.sendManifest(manifest);
       if (!mounted) return;
@@ -630,12 +806,20 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               .read(transfersProvider.notifier)
               .upsert(
                 activeTransfer.copyWith(
-                  status: TransferStatus.transferring,
+                  status: _paused
+                      ? TransferStatus.paused
+                      : TransferStatus.transferring,
                   transferredBytes: transferred,
                   speedBytesPerSecond: speed,
                 ),
               );
         },
+        onResume: (_) {
+          if (mounted) {
+            setState(() => _status = context.l10n.resuming);
+          }
+        },
+        waitBeforeChunk: () => _pauseCompleter?.future ?? Future<void>.value(),
       );
       await ref
           .read(transfersProvider.notifier)
@@ -656,6 +840,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         _transferred = 0;
         _speed = 0;
         _status = null;
+        _retryTransferId = null;
+        _activeTransfer = null;
+        _pauseCompleter?.complete();
+        _pauseCompleter = null;
       });
     } on Object catch (error) {
       final message = _transferErrorMessage(error);
@@ -671,6 +859,11 @@ class _SendScreenState extends ConsumerState<SendScreen> {
       setState(() {
         _busy = false;
         _error = context.l10n.transferFailed(message);
+        // Keep the id so Retry resumes the receiver's staged bytes.
+        _retryTransferId = transfer?.id;
+        _activeTransfer = null;
+        _pauseCompleter?.complete();
+        _pauseCompleter = null;
       });
     } finally {
       client?.dispose();

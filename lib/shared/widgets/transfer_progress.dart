@@ -18,6 +18,7 @@ class TransferProgress extends StatelessWidget {
     this.speed = 0,
     this.phase,
     this.semanticsLabel,
+    this.action,
     super.key,
   });
 
@@ -27,11 +28,13 @@ class TransferProgress extends StatelessWidget {
   final double speed;
   final String? phase;
   final String? semanticsLabel;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final l10n = context.l10n;
+    final action = this.action;
     final details = formatProgressDetails(
       speed: speed,
       remainingBytes: totalBytes - transferredBytes,
@@ -50,7 +53,14 @@ class TransferProgress extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$percent% · $byteCounts', style: text.bodySmall),
+        Row(
+          children: [
+            Expanded(
+              child: Text('$percent% · $byteCounts', style: text.bodySmall),
+            ),
+            ?action,
+          ],
+        ),
         if (details.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(details, style: text.labelSmall),

@@ -209,6 +209,7 @@ void main() {
       expectedFingerprint: identity.fingerprint,
       senderId: sender.id,
       token: client.token,
+      sessionKey: client.sessionKey,
     );
     final status = await resumed.status(
       manifest.transferId,
@@ -350,6 +351,255 @@ void main() {
     expect(await received.readAsBytes(), content);
     expect(progress.isNotEmpty, isTrue);
     expect(progress.last, content.length);
+  });
+
+  test('a paused sender stops between chunks and resumes at the same offset', ()
+      async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-pause-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    final source = File('${temp.path}${Platform.pathSeparator}large.bin');
+    final content = Uint8List.fromList(
+      List<int>.generate(
+        WiProtocol.chunkSize * 2 + 12345,
+        (index) => index % 251,
+      ),
+    );
+    await source.writeAsBytes(content);
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(() async {
+      await server.dispose();
+      temp.deleteSync(recursive: true);
+    });
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect([source.path]);
+    final manifest = await coordinator.buildManifest(
+      entries: entries,
+      identity: sender,
+      transferId: 'pause-transfer',
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    addTearDown(client.dispose);
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+    server.accept(manifest.transferId, downloadDir);
+    await client.waitForAccept(manifest.transferId);
+
+    final paused = Completer<void>();
+    var chunksAllowed = 0;
+    final progress = <int>[];
+    final sending = coordinator.send(
+      client: client,
+      manifest: manifest,
+      entries: entries,
+      onProgress: (bytes, _) => progress.add(bytes),
+      waitBeforeChunk: () {
+        // Let the first chunk through, then hold the sender paused.
+        if (chunksAllowed++ == 0) return Future<void>.value();
+        return paused.future;
+      },
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(progress.length, 1, reason: 'the second chunk must be held');
+    paused.complete();
+    await sending;
+
+    final received = File('$downloadDir/${entries.first.relativePath}');
+    expect(await received.readAsBytes(), content);
+    expect(progress.last, content.length);
+  });
+
+  test('receiver pause holds chunks and resumes from the staged bytes', ()
+      async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-rpause-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    final source = File('${temp.path}${Platform.pathSeparator}large.bin');
+    final content = Uint8List.fromList(
+      List<int>.generate(
+        WiProtocol.chunkSize * 2 + 12345,
+        (index) => index % 251,
+      ),
+    );
+    await source.writeAsBytes(content);
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(() async {
+      await server.dispose();
+      temp.deleteSync(recursive: true);
+    });
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect([source.path]);
+    const transferId = 'receiver-pause-transfer';
+    final manifest = await coordinator.buildManifest(
+      entries: entries,
+      identity: sender,
+      transferId: transferId,
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    addTearDown(client.dispose);
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+    server.accept(transferId, downloadDir);
+    await client.waitForAccept(transferId);
+
+    // The receiver pauses before the sender starts; the first chunk request
+    // is held open, so no bytes are staged until it resumes.
+    server.setPaused(transferId, true);
+    final progress = <int>[];
+    final sending = coordinator.send(
+      client: client,
+      manifest: manifest,
+      entries: entries,
+      onProgress: (bytes, _) => progress.add(bytes),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect((await client.status(transferId)).paused, isTrue);
+    expect(progress, isEmpty, reason: 'a paused receiver writes no chunks');
+
+    server.setPaused(transferId, false);
+    await sending;
+
+    final received = File('$downloadDir/${entries.first.relativePath}');
+    expect(await received.readAsBytes(), content);
+    expect(progress.last, content.length);
+  });
+
+  test('cancelling a paused transfer releases the held chunk', () async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-rpause-cancel-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    final source = File('${temp.path}${Platform.pathSeparator}large.bin');
+    await source.writeAsBytes(
+      Uint8List.fromList(
+        List<int>.generate(WiProtocol.chunkSize + 1, (index) => index % 251),
+      ),
+    );
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(() async {
+      await server.dispose();
+      temp.deleteSync(recursive: true);
+    });
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect([source.path]);
+    const transferId = 'paused-cancel-transfer';
+    final manifest = await coordinator.buildManifest(
+      entries: entries,
+      identity: sender,
+      transferId: transferId,
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    addTearDown(client.dispose);
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+    server.accept(transferId, downloadDir);
+    await client.waitForAccept(transferId);
+
+    server.setPaused(transferId, true);
+    final sending = coordinator.send(
+      client: client,
+      manifest: manifest,
+      entries: entries,
+      onProgress: (_, _) {},
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    server.cancel(transferId);
+
+    // The held request must be released with an error, never hang forever.
+    await expectLater(sending, throwsA(isA<HttpException>()));
+  });
+
+  test('auto-accept admits only already-paired senders', () async {
+    SharedPreferences.setMockInitialValues({});
+    final temp = await Directory.systemTemp.createTemp('wishare-autoaccept-');
+    final downloadDir = '${temp.path}${Platform.pathSeparator}downloads';
+    final source = File('${temp.path}${Platform.pathSeparator}note.txt');
+    await source.writeAsString('paired sender');
+    addTearDown(() => temp.deleteSync(recursive: true));
+
+    final manager = CertificateManager(await SharedPreferences.getInstance());
+    final identity = await manager.generate(name: 'Receiver');
+    final server = WishareServer(
+      identity: identity,
+      downloadDirectory: downloadDir,
+      autoAcceptPaired: true,
+    );
+    final pin = server.generatePin();
+    await server.start(port: 0);
+    addTearDown(server.dispose);
+
+    final coordinator = TransferCoordinator(AppSettings.initial(downloadDir));
+    final sender = await CertificateManager.create(name: 'Sender');
+    final entries = await coordinator.collect([source.path]);
+    const transferId = 'auto-accept-transfer';
+    final manifest = await coordinator.buildManifest(
+      entries: entries,
+      identity: sender,
+      transferId: transferId,
+    );
+    final client = WishareClient(
+      host: '127.0.0.1',
+      port: server.port,
+      expectedFingerprint: identity.fingerprint,
+    );
+    addTearDown(client.dispose);
+    await client.pair(id: sender.id, name: 'Sender', pin: pin);
+    await client.sendManifest(manifest);
+
+    // No explicit accept() call: the paired sender is admitted immediately.
+    expect((await client.status(transferId)).accepted, isTrue);
+    await coordinator.send(
+      client: client,
+      manifest: manifest,
+      entries: entries,
+      onProgress: (_, _) {},
+    );
+    expect(
+      File('$downloadDir/${entries.first.relativePath}').readAsStringSync(),
+      'paired sender',
+    );
   });
 
   test('transfers over the actual LAN address, not only loopback', () async {

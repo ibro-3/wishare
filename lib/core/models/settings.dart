@@ -24,6 +24,8 @@ class AppSettings {
     required this.discoveryEnabled,
     required this.broadcastEnabled,
     required this.notificationsEnabled,
+    this.autoAcceptPaired = false,
+    required this.hapticsEnabled,
     required this.startMinimized,
     required this.autoUpdateCheck,
     required this.maxFolderDepth,
@@ -43,6 +45,14 @@ class AppSettings {
   final bool discoveryEnabled;
   final bool broadcastEnabled;
   final bool notificationsEnabled;
+
+  /// Auto-accept incoming offers from already-paired devices only. Off by
+  /// default: accepting a file from a nearby device is a user decision.
+  final bool autoAcceptPaired;
+
+  /// My design decision: subtle haptic feedback is on by default and can be
+  /// turned off for users who prefer a silent, still experience.
+  final bool hapticsEnabled;
   final bool startMinimized;
 
   /// My design decision (not in M3): the one outbound internet call gets an
@@ -63,6 +73,8 @@ class AppSettings {
     discoveryEnabled: true,
     broadcastEnabled: true,
     notificationsEnabled: true,
+    autoAcceptPaired: false,
+    hapticsEnabled: true,
     startMinimized: false,
     autoUpdateCheck: true,
     maxFolderDepth: 32,
@@ -87,6 +99,8 @@ class AppSettings {
     bool? discoveryEnabled,
     bool? broadcastEnabled,
     bool? notificationsEnabled,
+    bool? autoAcceptPaired,
+    bool? hapticsEnabled,
     bool? startMinimized,
     bool? autoUpdateCheck,
     int? maxFolderDepth,
@@ -103,6 +117,8 @@ class AppSettings {
       discoveryEnabled: discoveryEnabled ?? this.discoveryEnabled,
       broadcastEnabled: broadcastEnabled ?? this.broadcastEnabled,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      autoAcceptPaired: autoAcceptPaired ?? this.autoAcceptPaired,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       startMinimized: startMinimized ?? this.startMinimized,
       autoUpdateCheck: autoUpdateCheck ?? this.autoUpdateCheck,
       maxFolderDepth: maxFolderDepth ?? this.maxFolderDepth,
@@ -121,6 +137,8 @@ class AppSettings {
     'discoveryEnabled': discoveryEnabled,
     'broadcastEnabled': broadcastEnabled,
     'notificationsEnabled': notificationsEnabled,
+    'autoAcceptPaired': autoAcceptPaired,
+    'hapticsEnabled': hapticsEnabled,
     'startMinimized': startMinimized,
     'autoUpdateCheck': autoUpdateCheck,
     'maxFolderDepth': maxFolderDepth,
@@ -145,6 +163,8 @@ class AppSettings {
       discoveryEnabled: boolean(json['discoveryEnabled'], true),
       broadcastEnabled: boolean(json['broadcastEnabled'], true),
       notificationsEnabled: boolean(json['notificationsEnabled'], true),
+      autoAcceptPaired: boolean(json['autoAcceptPaired'], false),
+      hapticsEnabled: boolean(json['hapticsEnabled'], true),
       startMinimized: boolean(json['startMinimized'], false),
       // Preferences written by 0.2.x have no key: keep checking by default.
       autoUpdateCheck: boolean(json['autoUpdateCheck'], true),

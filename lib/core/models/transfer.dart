@@ -7,6 +7,7 @@ enum TransferStatus {
   queued,
   connecting,
   transferring,
+  paused,
   verifying,
   completed,
   failed,
@@ -90,6 +91,7 @@ class Transfer {
     TransferStatus.queued,
     TransferStatus.connecting,
     TransferStatus.transferring,
+    TransferStatus.paused,
     TransferStatus.verifying,
   }.contains(status);
 

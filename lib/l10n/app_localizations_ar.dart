@@ -134,6 +134,87 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionConnectionHelp => 'مساعدة الاتصال';
 
   @override
+  String get sectionKeyboardShortcuts => 'اختصارات لوحة المفاتيح';
+
+  @override
+  String get shortcutsIntro => 'استخدم هذه الاختصارات للتنقل بين الأقسام:';
+
+  @override
+  String get noDevicesHint =>
+      'يجب أن يكون الجهازان على شبكة Wi-Fi نفسها. إذا حُظر الاكتشاف، استخدم زر الاقتران لمسح رمز أو إدخال عنوان يدويًا.';
+
+  @override
+  String get openConnectionHelp => 'مساعدة الاتصال';
+
+  @override
+  String get searchSettings => 'ابحث في الإعدادات';
+
+  @override
+  String get noSettingsFound => 'لا توجد إعدادات مطابقة';
+
+  @override
+  String get searchKeywordsThisDevice =>
+      'الاسم، الجهاز، البصمة، الهوية، إعادة التسمية';
+
+  @override
+  String get searchKeywordsUpdates =>
+      'تحديث، تحديثات، إصدار، تنزيل، إصدار جديد، جيت هاب';
+
+  @override
+  String get searchKeywordsAppearance =>
+      'سمة، مظهر، لغة، لون، ألوان، تباين، اهتزاز، داكن، فاتح';
+
+  @override
+  String get searchKeywordsSharing => 'مجلد، تنزيل، اكتشاف، بث، إشعارات، تصغير';
+
+  @override
+  String get searchKeywordsConnectionHelp =>
+      'جدار حماية، اتصال، مساعدة، واي فاي، شبكة، منفذ، استكشاف الأخطاء';
+
+  @override
+  String get searchKeywordsKeyboardShortcuts =>
+      'لوحة المفاتيح، اختصار، اختصارات، ctrl، مفاتيح';
+
+  @override
+  String get haptics => 'الملاحظات اللمسية';
+
+  @override
+  String get hapticsSubtitle => 'ملاحظات خفيفة عند الإجراءات والنقل';
+
+  @override
+  String get reconnecting => 'انقطع الاتصال — جارٍ إعادة الاتصال…';
+
+  @override
+  String get resuming => 'جارٍ الاستئناف من آخر بايت تم استلامه';
+
+  @override
+  String get retryTransfer => 'إعادة محاولة النقل';
+
+  @override
+  String get shareViaBrowser => 'المشاركة عبر المتصفح';
+
+  @override
+  String get browserShareTitle => 'افتح هذا الرابط على الجهاز الآخر';
+
+  @override
+  String get browserShareHint =>
+      'يجب أن يكون الجهازان على شبكة Wi-Fi نفسها. قد يحذّر متصفحك من الشهادة الموقّعة ذاتيًا — قارن البصمة المعروضة على الجهاز المستلم قبل المتابعة.';
+
+  @override
+  String get browserShareExpiry => 'ينتهي صلاحية هذا الرابط بعد 30 دقيقة.';
+
+  @override
+  String get copyLink => 'نسخ الرابط';
+
+  @override
+  String get linkCopied => 'تم نسخ الرابط';
+
+  @override
+  String shortcutRow(String label, String keys) {
+    return '$label — $keys';
+  }
+
+  @override
   String get deviceNameTitle => 'اسم الجهاز';
 
   @override
@@ -261,6 +342,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get broadcastPresenceSubtitle =>
       'اسمح للأجهزة الأخرى بالعثور على هذا الجهاز';
+
+  @override
+  String get autoAccept => 'قبول تلقائي من الأجهزة المقترنة';
+
+  @override
+  String get autoAcceptSubtitle => 'تخطي طلب الموافقة للأجهزة المقترنة بالفعل';
 
   @override
   String get notifications => 'الإشعارات';
@@ -407,6 +494,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get phaseTransferring => 'جارٍ النقل';
 
   @override
+  String get phasePaused => 'متوقف مؤقتًا';
+
+  @override
+  String get pauseTransfer => 'إيقاف النقل مؤقتًا';
+
+  @override
+  String get resumeTransfer => 'استئناف النقل';
+
+  @override
   String get phaseReceiving => 'جارٍ الاستقبال';
 
   @override
@@ -493,6 +589,36 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get selectTransfer => 'اختر عملية نقل لعرض تفاصيلها';
+
+  @override
+  String get searchHistory => 'ابحث في السجل';
+
+  @override
+  String get noTransfersFound => 'لا توجد عمليات نقل مطابقة';
+
+  @override
+  String get sortHistory => 'ترتيب السجل';
+
+  @override
+  String get sortNewest => 'الأحدث أولًا';
+
+  @override
+  String get sortOldest => 'الأقدم أولًا';
+
+  @override
+  String get sortLargest => 'الأكبر أولًا';
+
+  @override
+  String get today => 'اليوم';
+
+  @override
+  String get yesterday => 'أمس';
+
+  @override
+  String get sendAgain => 'إرسال مرة أخرى';
+
+  @override
+  String get resendFilesMissing => 'لم تعد هذه الملفات موجودة على هذا الجهاز';
 
   @override
   String get noTransfers => 'لا توجد عمليات نقل بعد';
@@ -659,6 +785,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get newCode => 'رمز جديد';
+
+  @override
+  String get trayPair => 'اقتران جهاز';
+
+  @override
+  String get traySettings => 'الإعدادات';
 
   @override
   String get trayShow => 'إظهار ويشير';

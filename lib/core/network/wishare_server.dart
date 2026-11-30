@@ -4,8 +4,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:pointycastle/srp/srp6_server.dart';
 
 import '../crypto/certificate_manager.dart';
+import '../crypto/pake.dart';
 import '../models/manifest.dart';
 import '../models/pair_request.dart';
 import '../models/transfer.dart';
@@ -39,6 +41,30 @@ class PendingTransfer {
   Future<void> _writeTail = Future<void>.value();
   int _writesInFlight = 0;
 
+  /// While the receiving user has paused, the in-flight /chunk request waits
+  /// on this gate before writing. The sender keeps only one chunk in flight,
+  /// so holding that response stops it without polling or a protocol change.
+  Completer<void>? _pauseGate;
+
+  bool get paused => _pauseGate != null;
+
+  void pause() => _pauseGate ??= Completer<void>();
+
+  void resume() {
+    final gate = _pauseGate;
+    _pauseGate = null;
+    gate?.complete();
+  }
+
+  Future<void> waitWhilePaused() async {
+    // Loop: a pause toggled again while a chunk is waiting must be honoured.
+    while (true) {
+      final gate = _pauseGate;
+      if (gate == null) return;
+      await gate.future;
+    }
+  }
+
   bool get hasPendingWrites => _writesInFlight > 0;
 
   /// Runs [action] once all earlier writes for this transfer have settled.
@@ -59,10 +85,29 @@ class PendingTransfer {
   }
 }
 
+/// A LAN-only browser download session created by the sender.
+class BrowserShare {
+  BrowserShare({
+    required this.id,
+    required this.code,
+    required this.files,
+  }) : createdAt = DateTime.now();
+
+  final String id;
+  final String code;
+  final List<({String relativePath, String absolutePath})> files;
+  final DateTime createdAt;
+  int attempts = 0;
+}
+
 /// HTTPS receiver. TLS identity is the device certificate; API calls also
 /// require a session token obtained from a successful PIN pairing.
 class WishareServer {
-  WishareServer({required this.identity, required this.downloadDirectory});
+  WishareServer({
+    required this.identity,
+    required this.downloadDirectory,
+    this.autoAcceptPaired = false,
+  });
 
   static const int _maxEntries = 10000;
   static const int _maxTotalBytes = 20 * 1024 * 1024 * 1024;
@@ -75,6 +120,10 @@ class WishareServer {
   // bounded so a hostile device cannot fill memory with pending prompts.
   static const Duration _pairRequestLifetime = Duration(minutes: 2);
   static const int _maxPairRequests = 8;
+  static const Duration _pakeChallengeLifetime = Duration(minutes: 2);
+  static const Duration _shareLifetime = Duration(minutes: 30);
+  static const int _maxShareAttempts = 5;
+  static const int _maxShares = 8;
   // My design decisions (not in M3): request bodies and PIN attempts are
   // bounded so a LAN peer cannot exhaust memory or brute-force a 6-digit PIN.
   static const int _maxJsonBytes = 64 * 1024;
@@ -89,10 +138,23 @@ class WishareServer {
   String? _pin;
   final Map<String, String> _tokens = {};
   final Map<String, DateTime> _tokenTouched = {};
+
+  /// PAKE-bound tokens carry the SRP session key so a stolen token alone is
+  /// not enough to issue authenticated requests.
+  final Map<String, List<int>> _tokenKeys = {};
+
+  /// The receiver's single active pairing PIN and its SRP verifier.
+  Uint8List? _pakeSalt;
+  BigInt? _pakeVerifier;
+
+  /// One stateful SRP server per challenge (single use, short-lived).
+  final Map<String, ({SRP6Server server, DateTime createdAt})> _pakeServers = {};
+
   final Map<String, PendingTransfer> _pending = {};
   final Map<String, PendingTransfer> _ended = {};
   final Map<String, PairRequest> _pairRequests = {};
   final Map<String, DateTime> _declinedPairRequests = {};
+  final Map<String, BrowserShare> _shares = {};
   final Map<String, ({int attempts, DateTime lockedUntil})> _pinAttempts = {};
 
   final StreamController<TransferManifest> _offers =
@@ -121,6 +183,10 @@ class WishareServer {
 
   String generatePin() {
     _pin = newPin();
+    final verifier = WiPake.createVerifier(_pin!);
+    _pakeSalt = verifier.salt;
+    _pakeVerifier = verifier.verifier;
+    _pakeServers.clear();
     return _pin!;
   }
 
@@ -128,6 +194,38 @@ class WishareServer {
   /// Active transfers keep the directory chosen when they were accepted.
   void updateDownloadDirectory(String directory) {
     downloadDirectory = directory;
+  }
+
+  /// Opt-in auto-accept. Only senders that already hold a valid session token
+  /// (verified by [_authorized]) can offer a transfer at all, so enabling this
+  /// never opens the door to an unpaired device.
+  bool autoAcceptPaired;
+
+  void setAutoAccept(bool value) => autoAcceptPaired = value;
+
+  /// Create a time-limited, code-protected LAN browser download session.
+  BrowserShare createShare(
+    List<({String relativePath, String absolutePath})> files,
+  ) {
+    _pruneShares();
+    final share = BrowserShare(
+      id: const Uuid4().newId(),
+      code: newPin(),
+      files: List.unmodifiable(files),
+    );
+    _shares[share.id] = share;
+    return share;
+  }
+
+  void _pruneShares() {
+    final cutoff = DateTime.now().subtract(_shareLifetime);
+    _shares.removeWhere((_, share) => share.createdAt.isBefore(cutoff));
+    while (_shares.length >= _maxShares) {
+      final oldest = _shares.entries
+          .reduce((a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b)
+          .key;
+      _shares.remove(oldest);
+    }
   }
 
   /// [port] is injectable so tests can bind an ephemeral port instead of the
@@ -174,6 +272,23 @@ class WishareServer {
     _emit(pending, TransferStatus.queued);
   }
 
+  /// Pause/resume a transfer from the receiving UI. Pausing holds the sender's
+  /// in-flight chunk request open; resuming lets it finish and the sender
+  /// continues from the byte offset already written to staging.
+  void setPaused(String transferId, bool paused) {
+    final pending = _pending[transferId];
+    if (pending == null || pending.declined) return;
+    if (paused) {
+      if (pending.paused) return;
+      pending.pause();
+      _emit(pending, TransferStatus.paused);
+    } else {
+      if (!pending.paused) return;
+      pending.resume();
+      _emit(pending, TransferStatus.transferring);
+    }
+  }
+
   void decline(String transferId) =>
       _endTransfer(transferId, TransferStatus.declined, 'declined');
 
@@ -191,6 +306,9 @@ class WishareServer {
       ..declined = true
       ..endStatus = statusText
       ..endedAt = DateTime.now();
+    // Release a chunk held by a pause so the sender gets an explicit error
+    // instead of waiting until the socket is closed.
+    pending.resume();
     _ended[transferId] = pending;
     _pruneEnded();
     _deleteStaging(pending);
@@ -228,6 +346,10 @@ class WishareServer {
   Future<void> stop() async {
     await _server?.close(force: true);
     _server = null;
+    // No held request may outlive the server.
+    for (final pending in {..._pending.values, ..._ended.values}) {
+      pending.resume();
+    }
   }
 
   Future<void> dispose() async {
@@ -248,9 +370,14 @@ class WishareServer {
             'name': identity.name,
             'fingerprint': identity.fingerprint,
             'version': WiProtocol.version,
+            'pake': _pakeVerifier != null,
           });
+        case 'GET' when request.uri.path == '/pair-challenge':
+          _pairChallenge(response);
         case 'POST' when request.uri.path == '/pair':
           await _pair(request, response);
+        case 'GET' when request.uri.path.startsWith('/share/'):
+          _browserShare(request, response);
         case 'POST' when request.uri.path == '/pair-request':
           await _requestPair(request, response);
         case 'GET' when request.uri.path == '/pair-request/status':
@@ -277,11 +404,120 @@ class WishareServer {
     }
   }
 
+  /// LAN-only browser download page and file streaming. The numeric code is
+  /// carried in the QR/URL, rate-limited, and the share expires after 30 min.
+  Future<void> _browserShare(HttpRequest request, HttpResponse response) async {
+    _pruneShares();
+    final parts = request.uri.pathSegments;
+    final share = parts.length >= 2 ? _shares[parts[1]] : null;
+    if (share == null) {
+      _writeHtml(response, 404, 'This share has expired.');
+      return;
+    }
+    if (request.uri.queryParameters['code'] != share.code) {
+      share.attempts++;
+      if (share.attempts >= _maxShareAttempts) _shares.remove(share.id);
+      _writeHtml(response, 403, 'Incorrect or missing share code.');
+      return;
+    }
+
+    if (parts.length == 2) {
+      final items = share.files.map((file) {
+        final name = _htmlEscape(file.relativePath);
+        final encoded = Uri.encodeComponent(encodePath(file.relativePath));
+        final size = _htmlEscape(formatShareSize(file));
+        return '<li><a href="/share/${share.id}/file/$encoded'
+            '?code=${share.code}">$name</a> <span>$size</span></li>';
+      }).join();
+      _writeHtml(
+        response,
+        200,
+        '<h1>Wishare</h1><p>Files shared from a nearby device over your '
+        'local network. No account, no cloud.</p><ul>$items</ul>',
+      );
+      return;
+    }
+
+    if (parts.length == 4 && parts[2] == 'file') {
+      final relative = decodePath(Uri.decodeComponent(parts[3]));
+      final file = share.files.where(
+        (entry) => SafePath.sanitise(entry.relativePath) == relative,
+      );
+      if (file.isEmpty) {
+        _writeHtml(response, 400, 'File is not part of this share.');
+        return;
+      }
+      final source = File(file.first.absolutePath);
+      if (!source.existsSync()) {
+        _writeHtml(response, 404, 'File is no longer available.');
+        return;
+      }
+      final name = file.first.relativePath.split(RegExp(r'[\\/]')).last;
+      response.statusCode = 200;
+      response.headers.contentType = ContentType.binary;
+      response.headers.set(
+        'content-disposition',
+        'attachment; filename="$name"',
+      );
+      response.headers.contentLength = await source.length();
+      await source.openRead().pipe(response);
+      return;
+    }
+
+    _writeHtml(response, 404, 'Not found.');
+  }
+
+  static String _htmlEscape(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+
+  static String formatShareSize(({String relativePath, String absolutePath}) file) {
+    final source = File(file.absolutePath);
+    final length = source.existsSync() ? source.lengthSync() : 0;
+    if (length < 1024) return '$length B';
+    if (length < 1024 * 1024) return '${(length / 1024).toStringAsFixed(1)} KB';
+    return '${(length / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  static void _writeHtml(HttpResponse response, int status, String body) {
+    response.statusCode = status;
+    response.headers.contentType = ContentType.html;
+    response.write(
+      '<!doctype html><html lang="en"><meta charset="utf-8">'
+      '<meta name="viewport" content="width=device-width,initial-scale=1">'
+      '<title>Wishare</title>'
+      '<style>'
+      'body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;'
+      'padding:0 20px;color:#1b1b1f;background:#fdfcff;line-height:1.5}'
+      'h1{font-size:28px;font-weight:500}'
+      'ul{list-style:none;padding:0}'
+      'li{background:#e7e0ec;border-radius:12px;padding:16px;margin:12px 0;'
+      'display:flex;justify-content:space-between;gap:16px}'
+      'a{color:#6750a4;font-weight:600;text-decoration:none}'
+      'a:hover{text-decoration:underline}'
+      'span{color:#49454f;font-size:14px;white-space:nowrap}'
+      '</style><body>$body</body></html>',
+    );
+    response.close();
+  }
+
   String? _authorized(HttpRequest request) {
     final id = request.headers.value(WiProtocol.headerDeviceId);
     final token = request.headers.value(WiProtocol.headerToken);
     if (id == null || token == null) return null;
     if (_tokens[id] != token) return null;
+    // PAKE-paired sessions additionally prove possession of the session key.
+    final key = _tokenKeys[id];
+    if (key != null) {
+      final proof = request.headers.value(WiProtocol.headerProof);
+      if (proof == null ||
+          !WiPake.proofMatches(WiPake.proof(key, token), proof)) {
+        return null;
+      }
+    }
     // Treat this as "last seen": active tokens stay alive, idle ones expire.
     _tokenTouched[id] = DateTime.now();
     return id;
@@ -300,6 +536,7 @@ class WishareServer {
     for (final id in expired) {
       _tokens.remove(id);
       _tokenTouched.remove(id);
+      _tokenKeys.remove(id);
     }
     while (_tokens.length >= _maxTokens) {
       final oldest = _tokenTouched.entries
@@ -307,7 +544,60 @@ class WishareServer {
           .key;
       _tokens.remove(oldest);
       _tokenTouched.remove(oldest);
+      _tokenKeys.remove(oldest);
     }
+  }
+
+  /// Hand out a fresh SRP server credential for the single active PIN.
+  void _pairChallenge(HttpResponse response) {
+    final verifier = _pakeVerifier;
+    final salt = _pakeSalt;
+    if (_pin == null || verifier == null || salt == null) {
+      _writeJson(response, 409, {'error': 'No pairing code is active'});
+      return;
+    }
+    _prunePakeServers();
+    final session = WiPake.newServer(verifier);
+    final B = session.generateServerCredentials();
+    if (B == null) {
+      _writeJson(response, 500, {'error': 'Could not start pairing'});
+      return;
+    }
+    final sid = const Uuid4().newId();
+    _pakeServers[sid] = (server: session, createdAt: DateTime.now());
+    _writeJson(response, 200, {
+      'sid': sid,
+      'salt': WiPake.encodeHex(salt),
+      'B': WiPake.encodePublic(B),
+    });
+  }
+
+  void _prunePakeServers() {
+    final cutoff = DateTime.now().subtract(_pakeChallengeLifetime);
+    _pakeServers.removeWhere((_, value) => value.createdAt.isBefore(cutoff));
+    while (_pakeServers.length >= 8) {
+      final oldest = _pakeServers.entries
+          .reduce((a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b)
+          .key;
+      _pakeServers.remove(oldest);
+    }
+  }
+
+  void _recordPinFailure(
+    String id,
+    DateTime now,
+    int previousAttempts,
+    HttpResponse response,
+  ) {
+    final count = previousAttempts + 1;
+    final locked = count >= _maxPinAttempts;
+    _pinAttempts[id] = (
+      attempts: locked ? 0 : count,
+      lockedUntil: locked
+          ? now.add(_pinLockout)
+          : DateTime.fromMillisecondsSinceEpoch(0),
+    );
+    _writeJson(response, 403, {'error': 'Incorrect pairing PIN'});
   }
 
   Future<void> _pair(HttpRequest request, HttpResponse response) async {
@@ -325,34 +615,112 @@ class WishareServer {
       });
       return;
     }
+
+    // New clients prove the PIN with SRP-6a; the PIN itself is never sent.
+    final sid = body['sid'] as String?;
+    final clientA = body['A'] as String?;
+    final clientM1 = body['M1'] as String?;
+    if (sid != null && clientA != null && clientM1 != null) {
+      _pairWithPake(
+        request,
+        response,
+        body,
+        id,
+        sid,
+        clientA,
+        clientM1,
+        now,
+        attempt?.attempts ?? 0,
+      );
+      return;
+    }
+
+    // Legacy path for older clients that still send the raw PIN.
     final pin = body['pin'] as String?;
     if (_pin == null || pin == null || pin != _pin) {
-      final count = (attempt?.attempts ?? 0) + 1;
-      final locked = count >= _maxPinAttempts;
-      _pinAttempts[id] = (
-        attempts: locked ? 0 : count,
-        lockedUntil: locked
-            ? now.add(_pinLockout)
-            : DateTime.fromMillisecondsSinceEpoch(0),
-      );
-      _writeJson(response, 403, {'error': 'Incorrect pairing PIN'});
+      _recordPinFailure(id, now, attempt?.attempts ?? 0, response);
       return;
     }
     _pinAttempts.remove(id);
-    // PIN pairing keeps its historical behaviour: a missing fingerprint is
-    // recorded as null rather than rejecting the request.
     final fingerprint = _observedSenderFingerprint(request);
     final token = _issueToken(id);
     _pin = null; // single-use PIN
+    _pakeSalt = null;
+    _pakeVerifier = null;
+    _pakeServers.clear();
     _pairings.add({
       'id': id,
       'name': body['name'] ?? 'Wishare device',
       'fingerprint': fingerprint,
+      'fingerprintVerified': _tlsSenderFingerprint(request) != null,
+      'method': 'pin',
     });
     _writeJson(response, 200, {
       'token': token,
       'fingerprint': identity.fingerprint,
     });
+  }
+
+  void _pairWithPake(
+    HttpRequest request,
+    HttpResponse response,
+    Map<String, dynamic> body,
+    String id,
+    String sid,
+    String clientA,
+    String clientM1,
+    DateTime now,
+    int previousAttempts,
+  ) {
+    final session = _pakeServers.remove(sid);
+    if (session == null) {
+      _writeJson(response, 400, {'error': 'Unknown pairing session'});
+      return;
+    }
+    BigInt a;
+    BigInt m1;
+    try {
+      a = WiPake.parsePublic(clientA);
+      m1 = WiPake.parsePublic(clientM1);
+    } on FormatException {
+      _writeJson(response, 400, {'error': 'Invalid pairing proof'});
+      return;
+    }
+    try {
+      session.server.calculateSecret(a);
+      if (session.server.verifyClientEvidenceMessage(m1) != true) {
+        _recordPinFailure(id, now, previousAttempts, response);
+        return;
+      }
+      final m2 = session.server.calculateServerEvidenceMessage();
+      final key = session.server.calculateSessionKey();
+      if (m2 == null || key == null) {
+        _writeJson(response, 500, {'error': 'Could not finish pairing'});
+        return;
+      }
+      _pinAttempts.remove(id);
+      final fingerprint = _observedSenderFingerprint(request);
+      final verified = _tlsSenderFingerprint(request) != null;
+      final token = _issueToken(id, key: WiPake.sessionKey(key));
+      _pin = null;
+      _pakeSalt = null;
+      _pakeVerifier = null;
+      _pakeServers.clear();
+      _pairings.add({
+        'id': id,
+        'name': body['name'] ?? 'Wishare device',
+        'fingerprint': fingerprint,
+        'fingerprintVerified': verified,
+        'method': 'pake',
+      });
+      _writeJson(response, 200, {
+        'token': token,
+        'fingerprint': identity.fingerprint,
+        'M2': WiPake.encodePublic(m2),
+      });
+    } on Object {
+      _recordPinFailure(id, now, previousAttempts, response);
+    }
   }
 
   /// No-code path: a nearby sender asks and the receiver approves in the UI.
@@ -440,14 +808,16 @@ class WishareServer {
     _prunePairRequests();
   }
 
-  String _issueToken(String id) {
+  String _issueToken(String id, {List<int>? key}) {
     final token = const Uuid4().newId();
     // Re-pairing replaces the old token and prunes stale sessions.
     _tokens.remove(id);
     _tokenTouched.remove(id);
+    _tokenKeys.remove(id);
     _pruneTokens();
     _tokens[id] = token;
     _tokenTouched[id] = DateTime.now();
+    if (key != null) _tokenKeys[id] = key;
     return token;
   }
 
@@ -500,7 +870,17 @@ class WishareServer {
     if (transferId == null || !isValidTransferId(transferId)) {
       throw const FormatException('Invalid transfer id');
     }
-    if (_pending.containsKey(transferId) || _ended.containsKey(transferId)) {
+    // A retry re-sends the same offer with the same id so staged bytes can be
+    // resumed. Treat it as idempotent for the original sender only.
+    final existing = _pending[transferId];
+    if (existing != null) {
+      if (existing.manifest.senderId != id) {
+        throw const FormatException('Duplicate transfer id');
+      }
+      _writeJson(response, 202, {'transferId': transferId});
+      return;
+    }
+    if (_ended.containsKey(transferId)) {
       throw const FormatException('Duplicate transfer id');
     }
 
@@ -539,6 +919,11 @@ class WishareServer {
       stagingDirectory: staging,
     );
     _offers.add(manifest);
+    if (autoAcceptPaired && _tokens.containsKey(id)) {
+      // Still gated on a valid pairing token: an unpaired sender cannot reach
+      // this handler, and the offer id/size/path checks above already ran.
+      accept(manifest.transferId, downloadDirectory);
+    }
     _writeJson(response, 202, {'transferId': manifest.transferId});
   }
 
@@ -568,6 +953,7 @@ class WishareServer {
       'transferredBytes': pending.transferredBytes,
       'offset': offset,
       'declined': pending.declined,
+      'paused': pending.paused,
       'status': pending.declined
           ? (pending.endStatus ?? 'declined')
           : (pending.accepted ? 'accepted' : 'pending'),
@@ -609,6 +995,14 @@ class WishareServer {
       return;
     }
     final bytes = await _readBytes(request, maxBytes: _maxChunkBytes);
+
+    // Receiver-side pause: hold this request before writing. The sender has
+    // one chunk in flight, so it stops naturally; staged bytes stay intact.
+    await pending.waitWhilePaused();
+    if (pending.declined || !pending.accepted) {
+      _writeJson(response, 403, {'error': 'Transfer not active'});
+      return;
+    }
 
     final outcome = await pending.serializeWrite(() async {
       final file = File('${pending.stagingDirectory}/$relativePath');

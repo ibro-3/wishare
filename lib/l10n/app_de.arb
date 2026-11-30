@@ -1,0 +1,1079 @@
+{
+  "@@locale": "de",
+  "pageNotFound": "Seite nicht gefunden",
+  "@pageNotFound": {
+    "description": "404 page title"
+  },
+  "goToSend": "Zu Senden wechseln",
+  "@goToSend": {
+    "description": "404 page recovery action"
+  },
+  "appTitle": "Wishare",
+  "@appTitle": {
+    "description": "Application title"
+  },
+  "navSend": "Senden",
+  "@navSend": {
+    "description": "Send navigation destination"
+  },
+  "navReceive": "Empfangen",
+  "@navReceive": {
+    "description": "Receive navigation destination"
+  },
+  "navHistory": "Verlauf",
+  "@navHistory": {
+    "description": "History navigation destination"
+  },
+  "settingsTitle": "Einstellungen",
+  "@settingsTitle": {
+    "description": "Settings page and app-bar title"
+  },
+  "settingsTooltip": "Einstellungen",
+  "@settingsTooltip": {
+    "description": "App-bar settings button tooltip"
+  },
+  "settingsUpdateTooltip": "Einstellungen, Update verfügbar",
+  "@settingsUpdateTooltip": {
+    "description": "Settings tooltip when an update is available"
+  },
+  "pair": "Koppeln",
+  "@pair": {
+    "description": "Pairing action label"
+  },
+  "done": "Fertig",
+  "@done": {
+    "description": "Generic done/confirmation button"
+  },
+  "cancel": "Abbrechen",
+  "@cancel": {
+    "description": "Generic cancel button"
+  },
+  "save": "Speichern",
+  "@save": {
+    "description": "Generic save button"
+  },
+  "decline": "Ablehnen",
+  "@decline": {
+    "description": "Decline an incoming request"
+  },
+  "approve": "Genehmigen",
+  "@approve": {
+    "description": "Approve an incoming request"
+  },
+  "accept": "Annehmen",
+  "@accept": {
+    "description": "Accept an incoming transfer"
+  },
+  "retry": "Erneut versuchen",
+  "@retry": {
+    "description": "Retry a failed operation"
+  },
+  "later": "Später",
+  "@later": {
+    "description": "Dismiss an update prompt"
+  },
+  "change": "Ändern",
+  "@change": {
+    "description": "Change a setting value"
+  },
+  "openFolder": "Ordner öffnen",
+  "@openFolder": {
+    "description": "Open the saved transfer folder"
+  },
+  "openFile": "Datei öffnen",
+  "@openFile": {
+    "description": "Open the received file"
+  },
+  "loading": "Lädt",
+  "@loading": {
+    "description": "Loading indicator semantics label"
+  },
+  "certificateFingerprintLabel": "Zertifikats-Fingerabdruck",
+  "@certificateFingerprintLabel": {
+    "description": "Label of the fingerprint input field"
+  },
+  "certificateFingerprintShort": "Fingerabdruck: {fingerprint}",
+  "@certificateFingerprintShort": {
+    "description": "Abbreviated fingerprint shown in dialogs",
+    "placeholders": {
+      "fingerprint": {
+        "type": "String",
+        "example": "12:34:56:78"
+      }
+    }
+  },
+  "networkError": "Netzwerkfehler: {error}",
+  "@networkError": {
+    "description": "Network failure message",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "pairRequestTitle": "Kopplungsanfrage",
+  "@pairRequestTitle": {
+    "description": "Title of the pairing approval dialog"
+  },
+  "pairRequestMessage": "{name} möchte sich mit diesem Gerät koppeln.",
+  "@pairRequestMessage": {
+    "description": "Body of the pairing approval dialog",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairRequestUnverified": "Dieser Fingerabdruck wurde vom anderen Gerät gemeldet, nicht aus seinem TLS-Zertifikat gelesen. Bestätige ihn vor der Genehmigung auf anderem Weg.",
+  "@pairRequestUnverified": {
+    "description": "Warning when the fingerprint is not TLS-observed"
+  },
+  "pairRequestInstruction": "Nur genehmigen, wenn er mit dem Zertifikats-Fingerabdruck in den Einstellungen des Senders übereinstimmt.",
+  "@pairRequestInstruction": {
+    "description": "Instruction in the pairing approval dialog"
+  },
+  "transferCompleteTitle": "Übertragung abgeschlossen",
+  "@transferCompleteTitle": {
+    "description": "Completion dialog title"
+  },
+  "transferCompleteMessage": "{count, plural, =1{1 Element} other{{count} Elemente}} an {peer} gesendet.",
+  "@transferCompleteMessage": {
+    "description": "Completion dialog body",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionThisDevice": "Dieses Gerät",
+  "@sectionThisDevice": {
+    "description": "Settings section heading"
+  },
+  "sectionUpdates": "Updates",
+  "@sectionUpdates": {
+    "description": "Settings section heading"
+  },
+  "sectionAppearance": "Darstellung",
+  "@sectionAppearance": {
+    "description": "Settings section heading"
+  },
+  "sectionSharing": "Teilen",
+  "@sectionSharing": {
+    "description": "Settings section heading"
+  },
+  "sectionConnectionHelp": "Verbindungshilfe",
+  "@sectionConnectionHelp": {
+    "description": "Settings section heading"
+  },
+  "sectionKeyboardShortcuts": "Tastenkürzel",
+  "@sectionKeyboardShortcuts": {
+    "description": "Settings section heading"
+  },
+  "shortcutsIntro": "Mit diesen Kürzeln wechselst du zwischen den Bereichen:",
+  "@shortcutsIntro": {
+    "description": "Intro text in the keyboard shortcuts card"
+  },
+  "noDevicesHint": "Beide Geräte müssen im selben Wi-Fi sein. Falls die Erkennung blockiert ist, nutze Koppeln zum Scannen eines Codes oder gib eine Adresse manuell ein.",
+  "@noDevicesHint": {
+    "description": "Actionable guidance in the empty device list"
+  },
+  "openConnectionHelp": "Verbindungshilfe",
+  "@openConnectionHelp": {
+    "description": "Link to connection troubleshooting in Settings"
+  },
+  "searchSettings": "Einstellungen durchsuchen",
+  "@searchSettings": {
+    "description": "Placeholder for the settings search field"
+  },
+  "noSettingsFound": "Keine passenden Einstellungen",
+  "@noSettingsFound": {
+    "description": "Shown when settings search has no matches"
+  },
+  "searchKeywordsThisDevice": "Name, Gerät, Fingerabdruck, Identität, umbenennen",
+  "searchKeywordsUpdates": "Update, Updates, Version, herunterladen, Release, github",
+  "searchKeywordsAppearance": "Design, Sprache, Farbe, Farben, Kontrast, Haptik, dunkel, hell",
+  "searchKeywordsSharing": "Ordner, Download, Erkennung, Broadcast, Benachrichtigungen, minimiert",
+  "searchKeywordsConnectionHelp": "Firewall, Verbindung, Hilfe, wifi, Netzwerk, Port, Fehlerbehebung",
+  "searchKeywordsKeyboardShortcuts": "Tastatur, Kürzel, Tastenkürzel, ctrl, Tasten",
+  "haptics": "Haptisches Feedback",
+  "@haptics": {
+    "description": "Setting title for subtle vibration feedback"
+  },
+  "hapticsSubtitle": "Subtiles Feedback bei Aktionen und Übertragungen",
+  "@hapticsSubtitle": {
+    "description": "Subtitle for haptic feedback setting"
+  },
+  "reconnecting": "Verbindung verloren — erneute Verbindung…",
+  "@reconnecting": {
+    "description": "Send phase while retrying a dropped connection"
+  },
+  "resuming": "Fortsetzen ab dem letzten empfangenen Byte",
+  "@resuming": {
+    "description": "Send phase when continuing an interrupted transfer"
+  },
+  "retryTransfer": "Übertragung erneut versuchen",
+  "@retryTransfer": {
+    "description": "Button to retry a failed transfer from its last offset"
+  },
+  "shareViaBrowser": "Über Browser teilen",
+  "@shareViaBrowser": {
+    "description": "Send-screen action to share selected files with a browser on the LAN"
+  },
+  "browserShareTitle": "Öffne diesen Link auf dem anderen Gerät",
+  "@browserShareTitle": {
+    "description": "Title of the browser share dialog"
+  },
+  "browserShareHint": "Beide Geräte müssen im selben Wi-Fi sein. Dein Browser warnt eventuell vor dem selbstsignierten Zertifikat — vergleiche den auf dem empfangenden Gerät angezeigten Fingerabdruck, bevor du fortfährst.",
+  "@browserShareHint": {
+    "description": "Instructions in the browser share dialog"
+  },
+  "browserShareExpiry": "Dieser Link läuft in 30 Minuten ab.",
+  "@browserShareExpiry": {
+    "description": "Expiry note in the browser share dialog"
+  },
+  "copyLink": "Link kopieren",
+  "@copyLink": {
+    "description": "Button to copy the share URL"
+  },
+  "linkCopied": "Link in die Zwischenablage kopiert",
+  "@linkCopied": {
+    "description": "Snackbar after copying the share URL"
+  },
+  "shortcutRow": "{label} — {keys}",
+  "@shortcutRow": {
+    "description": "A shortcut row: destination label and its key combination",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceNameTitle": "Gerätename",
+  "@deviceNameTitle": {
+    "description": "Editable device name setting"
+  },
+  "deviceNameLabel": "Name",
+  "@deviceNameLabel": {
+    "description": "Text field label in the edit-name dialog"
+  },
+  "softwareUpdate": "Software-Update",
+  "@softwareUpdate": {
+    "description": "Update card title"
+  },
+  "updateChecking": "Suche nach Updates…",
+  "@updateChecking": {
+    "description": "Update status while checking"
+  },
+  "updateAvailableShort": "Version {version} ist verfügbar{time}",
+  "@updateAvailableShort": {
+    "description": "Update status when a release is available",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String",
+        "example": " · 09:41"
+      }
+    }
+  },
+  "updateUpToDate": "Aktuell · Wishare {version}{time}",
+  "@updateUpToDate": {
+    "description": "Update status when up to date",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updateCheckError": "Prüfung fehlgeschlagen · {error}",
+  "@updateCheckError": {
+    "description": "Update status when the check failed",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateIdle": "Wishare {version}",
+  "@updateIdle": {
+    "description": "Update status before any check",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadTitle": "Wishare {version}",
+  "@downloadTitle": {
+    "description": "Title of the Android download notification",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadStarted": "Download von {version} · sieh in deine Downloads",
+  "@downloadStarted": {
+    "description": "Snackbar after enqueueing an APK download",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadStartFailed": "Download konnte nicht gestartet werden",
+  "@downloadStartFailed": {
+    "description": "Snackbar when a download could not be queued"
+  },
+  "downloadLinkUnavailable": "Download-Link nicht verfügbar",
+  "@downloadLinkUnavailable": {
+    "description": "Snackbar when the release URL is invalid"
+  },
+  "downloadOpenFailed": "Download-Seite konnte nicht geöffnet werden",
+  "@downloadOpenFailed": {
+    "description": "Snackbar when the browser could not be launched"
+  },
+  "updateDialogTitle": "Update verfügbar · {version}",
+  "@updateDialogTitle": {
+    "description": "Update prompt title",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "releaseNotesFallback": "Eine neue Version von Wishare steht zum Download bereit.",
+  "@releaseNotesFallback": {
+    "description": "Text used when release notes are empty"
+  },
+  "latestVersion": "Du nutzt die neueste Version",
+  "@latestVersion": {
+    "description": "Snackbar after a manual up-to-date check"
+  },
+  "checkFailed": "Updates konnten nicht geprüft werden",
+  "@checkFailed": {
+    "description": "Snackbar after a failed manual update check"
+  },
+  "checkNow": "Jetzt prüfen",
+  "@checkNow": {
+    "description": "Manual update check button"
+  },
+  "checkOnStartup": "Beim Start prüfen",
+  "@checkOnStartup": {
+    "description": "Setting title for the passive update check"
+  },
+  "contactsGithub": "Fragt GitHub nach neuen Versionen ab",
+  "@contactsGithub": {
+    "description": "Subtitle for the passive update check setting"
+  },
+  "theme": "Design",
+  "@theme": {
+    "description": "Appearance setting heading"
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "description": "Theme mode following the system"
+  },
+  "themeLight": "Hell",
+  "@themeLight": {
+    "description": "Light theme mode"
+  },
+  "themeDark": "Dunkel",
+  "@themeDark": {
+    "description": "Dark theme mode"
+  },
+  "dynamicColor": "Dynamische Farben",
+  "@dynamicColor": {
+    "description": "Setting title for dynamic colour"
+  },
+  "dynamicColorSubtitle": "Farben aus dem Systemdesign verwenden",
+  "@dynamicColorSubtitle": {
+    "description": "Subtitle for dynamic colour"
+  },
+  "contrast": "Kontrast",
+  "@contrast": {
+    "description": "Appearance setting heading"
+  },
+  "contrastStandard": "Standard",
+  "@contrastStandard": {
+    "description": "Standard contrast level"
+  },
+  "contrastMedium": "Mittel",
+  "@contrastMedium": {
+    "description": "Medium contrast level"
+  },
+  "contrastHigh": "Hoch",
+  "@contrastHigh": {
+    "description": "High contrast level"
+  },
+  "language": "Sprache",
+  "@language": {
+    "description": "App language setting"
+  },
+  "languageSystem": "System",
+  "@languageSystem": {
+    "description": "Follow the system locale"
+  },
+  "downloadFolder": "Download-Ordner",
+  "@downloadFolder": {
+    "description": "Folder where incoming files are saved"
+  },
+  "notSet": "Nicht festgelegt",
+  "@notSet": {
+    "description": "Placeholder for an unset path"
+  },
+  "deviceDiscovery": "Geräteerkennung",
+  "@deviceDiscovery": {
+    "description": "Setting title for nearby device discovery"
+  },
+  "deviceDiscoverySubtitle": "Geräte in der Nähe finden und anzeigen",
+  "@deviceDiscoverySubtitle": {
+    "description": "Subtitle for device discovery"
+  },
+  "broadcastPresence": "Präsenz senden",
+  "@broadcastPresence": {
+    "description": "Setting title for broadcasting this device"
+  },
+  "broadcastPresenceSubtitle": "Anderen Geräten erlauben, dieses zu finden",
+  "@broadcastPresenceSubtitle": {
+    "description": "Subtitle for broadcasting presence"
+  },
+  "notifications": "Benachrichtigungen",
+  "@notifications": {
+    "description": "Setting title for notifications"
+  },
+  "startMinimized": "Minimiert starten (Desktop)",
+  "@startMinimized": {
+    "description": "Setting title for desktop startup behaviour"
+  },
+  "connectionHelpTitle": "Wenn Geräte einander nicht sehen",
+  "@connectionHelpTitle": {
+    "description": "Disclosure tile title"
+  },
+  "connectionAdviceWindows": "Erlaube Wishare in der Windows Defender Firewall für private Netzwerke. TCP 45821 sowie UDP 45821/5353 müssen erlaubt sein. Beide Geräte müssen im selben Netzwerk sein.",
+  "@connectionAdviceWindows": {
+    "description": "Windows firewall guidance"
+  },
+  "connectionAdviceLinux": "Erlaube UDP 45821 und 5353 sowie TCP 45821 in deiner Firewall (z. B. sudo ufw allow 45821/udp). Falls Multicast gefiltert wird, nutze den QR-Code oder gib die IP-Adresse des anderen Geräts manuell ein.",
+  "@connectionAdviceLinux": {
+    "description": "Linux firewall guidance"
+  },
+  "connectionAdviceMobile": "Beide Geräte müssen im selben Wi-Fi bleiben und während der Einrichtung sind Mobilfunkdaten zu deaktivieren. Falls die Erkennung gefiltert wird, scanne den Kopplungscode oder gib die IP-Adresse des anderen Geräts manuell ein.",
+  "@connectionAdviceMobile": {
+    "description": "Android network guidance"
+  },
+  "appVersionFooter": "Wishare {version} · nur lokales Netzwerk",
+  "@appVersionFooter": {
+    "description": "Version line at the bottom of Settings",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "filesAndFolders": "Dateien und Ordner",
+  "@filesAndFolders": {
+    "description": "Send screen heading"
+  },
+  "files": "Dateien",
+  "@files": {
+    "description": "Button for picking files"
+  },
+  "folder": "Ordner",
+  "@folder": {
+    "description": "Button for picking a folder"
+  },
+  "totalSize": "Gesamt: {size}",
+  "@totalSize": {
+    "description": "Total size of the selected files",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sendingProgress": "Sendefortschritt",
+  "@sendingProgress": {
+    "description": "Send progress semantics label"
+  },
+  "tapDeviceHint": "Tippe unten auf ein Gerät, um diese Elemente zu senden",
+  "@tapDeviceHint": {
+    "description": "Hint shown after selecting files"
+  },
+  "sendTo": "Senden an",
+  "@sendTo": {
+    "description": "Send screen device list heading"
+  },
+  "scanAgain": "Erneut scannen",
+  "@scanAgain": {
+    "description": "Tooltip for the rescan button"
+  },
+  "scanningDevices": "Geräte in der Nähe werden gesucht…",
+  "@scanningDevices": {
+    "description": "Visible status while rescanning"
+  },
+  "scanningDevicesSemantics": "Geräte in der Nähe werden gesucht",
+  "@scanningDevicesSemantics": {
+    "description": "Semantics label while rescanning"
+  },
+  "lastScan": "Letzte Suche: {time}",
+  "@lastScan": {
+    "description": "Time of the last discovery scan",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFailed": "Suche fehlgeschlagen: {error}",
+  "@scanFailed": {
+    "description": "Error shown when a rescan fails",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "discoveryError": "Erkennung: {error}",
+  "@discoveryError": {
+    "description": "Discovery error card",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "noDevicesSemantics": "Keine Geräte gefunden. Nutze die Schaltfläche Koppeln, um eines hinzuzufügen.",
+  "@noDevicesSemantics": {
+    "description": "Semantics label for the empty device list"
+  },
+  "noDevices": "Noch keine Geräte gefunden. Nutze die Schaltfläche Koppeln, um eines hinzuzufügen.",
+  "@noDevices": {
+    "description": "Visible text for the empty device list"
+  },
+  "dropOverlay": "Dateien oder Ordner zum Senden hier ablegen",
+  "@dropOverlay": {
+    "description": "Overlay shown while dragging files"
+  },
+  "dropZoneSemantics": "Dateien oder Ordner hier ablegen",
+  "@dropZoneSemantics": {
+    "description": "Semantics label for the drop area"
+  },
+  "dropZoneText": "Dateien oder Ordner hierher ziehen",
+  "@dropZoneText": {
+    "description": "Visible text in the drop area"
+  },
+  "errorSemantics": "Fehler",
+  "@errorSemantics": {
+    "description": "Semantics label for error banners"
+  },
+  "dropReadError": "Abgelegte Elemente konnten nicht gelesen werden: {error}",
+  "@dropReadError": {
+    "description": "Error after dropping unreadable items",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "folderReadError": "Ordner konnte nicht gelesen werden: {error}",
+  "@folderReadError": {
+    "description": "Error after picking an unreadable folder",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "pairedDevice": "gekoppeltes Gerät",
+  "@pairedDevice": {
+    "description": "Device row semantics for a paired peer"
+  },
+  "nearbyDevice": "Gerät in der Nähe",
+  "@nearbyDevice": {
+    "description": "Device row semantics for an unpaired peer"
+  },
+  "deviceAddress": "Adresse {address}",
+  "@deviceAddress": {
+    "description": "Device row semantics with its endpoint",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseFilesFirst": "Wähle zuerst Dateien oder einen Ordner und tippe dann auf ein Gerät.",
+  "@chooseFilesFirst": {
+    "description": "Error when sending with no selection"
+  },
+  "pairingCancelled": "Kopplungsanfrage abgebrochen",
+  "@pairingCancelled": {
+    "description": "Snackbar after cancelling a pair request"
+  },
+  "noVerifiedFingerprint": "Kein verifizierter Fingerabdruck für dieses Gerät. Nutze Koppeln → Code scannen oder gib die Daten manuell ein.",
+  "@noVerifiedFingerprint": {
+    "description": "Snackbar when a peer has no usable fingerprint"
+  },
+  "pairedWith": "Gekoppelt mit {name}",
+  "@pairedWith": {
+    "description": "Snackbar after successful pairing",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotPair": "Koppeln fehlgeschlagen: {error}",
+  "@couldNotPair": {
+    "description": "Snackbar after a failed pairing attempt",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "phaseConnecting": "Verbinde",
+  "@phaseConnecting": {
+    "description": "Send phase while connecting"
+  },
+  "phaseWaitingReceiver": "Warte auf den Empfänger",
+  "@phaseWaitingReceiver": {
+    "description": "Send phase while waiting for acceptance"
+  },
+  "phaseTransferring": "Übertragung läuft",
+  "phasePaused": "Pausiert",
+  "pauseTransfer": "Übertragung pausieren",
+  "resumeTransfer": "Übertragung fortsetzen",
+  "@phaseTransferring": {
+    "description": "Send phase while streaming data"
+  },
+  "phaseReceiving": "Empfang läuft",
+  "@phaseReceiving": {
+    "description": "Receive phase while streaming data"
+  },
+  "transferFailed": "Übertragung fehlgeschlagen: {message}",
+  "@transferFailed": {
+    "description": "Error banner after a failed transfer",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "receiverDeclined": "Der Empfänger hat die Übertragung abgelehnt",
+  "@receiverDeclined": {
+    "description": "Failure reason when the receiver declines"
+  },
+  "receiverCancelled": "Der Empfänger hat die Übertragung abgebrochen",
+  "@receiverCancelled": {
+    "description": "Failure reason when the receiver cancels"
+  },
+  "clearAll": "Alles löschen",
+  "@clearAll": {
+    "description": "Clear the selected files"
+  },
+  "removeItem": "{name} entfernen",
+  "@removeItem": {
+    "description": "Tooltip for removing one selected file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moreItems": "+ {count} weitere",
+  "@moreItems": {
+    "description": "Overflow count for long lists",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "nothingToReceive": "Noch nichts zu empfangen",
+  "@nothingToReceive": {
+    "description": "Receive screen empty state title"
+  },
+  "receiveEmptyMessage": "Eingehende Übertragungen gekoppelter Geräte erscheinen hier. Du entscheidest, ob du sie annimmst.",
+  "@receiveEmptyMessage": {
+    "description": "Receive screen empty state body"
+  },
+  "pairADevice": "Gerät koppeln",
+  "@pairADevice": {
+    "description": "Receive empty-state action"
+  },
+  "waitingApproval": "Warte auf deine Genehmigung",
+  "@waitingApproval": {
+    "description": "Heading for pending offers"
+  },
+  "fromPeer": "Von {peer}",
+  "@fromPeer": {
+    "description": "Pending offer sender",
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "receivingNow": "Empfang läuft",
+  "@receivingNow": {
+    "description": "Heading for active incoming transfers"
+  },
+  "cancelTransfer": "Übertragung abbrechen",
+  "@cancelTransfer": {
+    "description": "Cancel an active transfer"
+  },
+  "receivingProgress": "Empfang von {peer}",
+  "@receivingProgress": {
+    "description": "Receive progress semantics label",
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "transferProgress": "Übertragungsfortschritt",
+  "@transferProgress": {
+    "description": "Generic progress semantics label"
+  },
+  "progressBytes": "{transferred} von {total}",
+  "@progressBytes": {
+    "description": "Transferred bytes out of the total",
+    "placeholders": {
+      "transferred": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "etaPrefix": "Verbleibend",
+  "@etaPrefix": {
+    "description": "Prefix for the estimated time remaining"
+  },
+  "etaSecondsUnit": "s",
+  "@etaSecondsUnit": {
+    "description": "Seconds unit in an ETA"
+  },
+  "etaMinutesUnit": "min",
+  "@etaMinutesUnit": {
+    "description": "Minutes unit in an ETA"
+  },
+  "etaHoursUnit": "h",
+  "@etaHoursUnit": {
+    "description": "Hours unit in an ETA"
+  },
+  "filterAll": "Alle",
+  "@filterAll": {
+    "description": "History filter showing all transfers"
+  },
+  "filterSent": "Gesendet",
+  "@filterSent": {
+    "description": "History filter for outgoing transfers"
+  },
+  "filterReceived": "Empfangen",
+  "@filterReceived": {
+    "description": "History filter for incoming transfers"
+  },
+  "selectTransfer": "Wähle eine Übertragung, um die Details zu sehen",
+  "@selectTransfer": {
+    "description": "Two-pane History placeholder"
+  },
+  "searchHistory": "Verlauf durchsuchen",
+  "noTransfersFound": "Keine passenden Übertragungen",
+  "sortHistory": "Verlauf sortieren",
+  "sortNewest": "Neueste zuerst",
+  "sortOldest": "Älteste zuerst",
+  "sortLargest": "Größte zuerst",
+  "today": "Heute",
+  "yesterday": "Gestern",
+  "sendAgain": "Erneut senden",
+  "resendFilesMissing": "Diese Dateien befinden sich nicht mehr auf diesem Gerät",
+  "noTransfers": "Noch keine Übertragungen",
+  "@noTransfers": {
+    "description": "Empty History message"
+  },
+  "noSentTransfers": "Noch keine gesendeten Übertragungen",
+  "@noSentTransfers": {
+    "description": "Empty History message for sent filter"
+  },
+  "noReceivedTransfers": "Noch keine empfangenen Übertragungen",
+  "@noReceivedTransfers": {
+    "description": "Empty History message for received filter"
+  },
+  "statusDone": "Fertig",
+  "@statusDone": {
+    "description": "Completed transfer status chip"
+  },
+  "statusFailed": "Fehlgeschlagen",
+  "@statusFailed": {
+    "description": "Failed transfer status chip"
+  },
+  "statusStopped": "Gestoppt",
+  "@statusStopped": {
+    "description": "Cancelled or declined transfer status chip"
+  },
+  "statusActive": "Aktiv",
+  "@statusActive": {
+    "description": "In-progress transfer status chip"
+  },
+  "statusSemantics": "Status: {status}",
+  "@statusSemantics": {
+    "description": "Semantics label for a status chip",
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "historyItemSummary": "{count, plural, =1{1 Element} other{{count} Elemente}} · {size}",
+  "@historyItemSummary": {
+    "description": "History tile subtitle",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelTransferQuestion": "Übertragung abbrechen?",
+  "@cancelTransferQuestion": {
+    "description": "Cancel confirmation dialog title"
+  },
+  "cancelTransferBody": "Die Übertragung an {peer} wird gestoppt und teilweise empfangene Dateien werden verworfen.",
+  "@cancelTransferBody": {
+    "description": "Cancel confirmation dialog body",
+    "placeholders": {
+      "peer": {
+        "type": "String"
+      }
+    }
+  },
+  "keepGoing": "Fortfahren",
+  "@keepGoing": {
+    "description": "Dismiss the cancel confirmation"
+  },
+  "transferCancelled": "Übertragung abgebrochen",
+  "@transferCancelled": {
+    "description": "Snackbar after cancelling a transfer"
+  },
+  "transferDetails": "Übertragungsdetails",
+  "@transferDetails": {
+    "description": "Transfer detail sheet title"
+  },
+  "couldNotOpen": "{path} konnte nicht geöffnet werden",
+  "@couldNotOpen": {
+    "description": "Snackbar when a file cannot be revealed",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "scanTitle": "Kopplungscode scannen",
+  "@scanTitle": {
+    "description": "Scanner page title"
+  },
+  "scanCodeTooltip": "Code scannen",
+  "@scanCodeTooltip": {
+    "description": "Switch from manual entry to the camera"
+  },
+  "enterDetailsManually": "Daten manuell eingeben",
+  "@enterDetailsManually": {
+    "description": "Switch from the camera to manual entry"
+  },
+  "showMyCode": "Meinen Code anzeigen",
+  "@showMyCode": {
+    "description": "Open the QR generator page"
+  },
+  "cameraUnavailable": "Kamera nicht verfügbar",
+  "@cameraUnavailable": {
+    "description": "Camera error state title"
+  },
+  "scanInstruction": "Richte die Kamera auf den Kopplungscode des anderen Geräts.",
+  "@scanInstruction": {
+    "description": "Instruction below the camera preview"
+  },
+  "enterPairingDetails": "Kopplungsdaten eingeben",
+  "@enterPairingDetails": {
+    "description": "Manual pairing form heading"
+  },
+  "manualIntro": "Lies die PIN und den Fingerabdruck vom Kopplungsbildschirm des anderen Geräts.",
+  "@manualIntro": {
+    "description": "Manual form instruction when a camera is available"
+  },
+  "noCameraIntro": "Das Scannen mit der Kamera ist auf dieser Plattform nicht verfügbar. Lass dir vom empfangenden Gerät den Kopplungscode anzeigen und gib unten seine IP-Adresse, PIN und seinen Fingerabdruck ein.",
+  "@noCameraIntro": {
+    "description": "Manual form instruction on desktop"
+  },
+  "ipAddress": "IP-Adresse",
+  "@ipAddress": {
+    "description": "Manual form field label"
+  },
+  "port": "Port",
+  "@port": {
+    "description": "Manual form field label"
+  },
+  "pinLabel": "6-stellige PIN",
+  "@pinLabel": {
+    "description": "Manual form field label"
+  },
+  "fetchFingerprint": "Fingerabdruck vom Gerät abrufen",
+  "@fetchFingerprint": {
+    "description": "Fetch the remote certificate fingerprint"
+  },
+  "defaultDeviceName": "Wishare-Gerät",
+  "@defaultDeviceName": {
+    "description": "Fallback name in the pairing confirmation"
+  },
+  "enterLanAddress": "Gib die LAN-IPv4-Adresse des anderen Geräts ein",
+  "@enterLanAddress": {
+    "description": "Validation error for the host field"
+  },
+  "fetchFailed": "Gerät nicht erreichbar: {error}",
+  "@fetchFailed": {
+    "description": "Error after a failed fingerprint fetch",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "validFingerprint": "Gib einen gültigen 64-stelligen Zertifikats-Fingerabdruck ein",
+  "@validFingerprint": {
+    "description": "Validation error for the fingerprint field"
+  },
+  "validPort": "Gib eine gültige Portnummer ein",
+  "@validPort": {
+    "description": "Validation error for the port field"
+  },
+  "connectTitle": "Mit diesem Gerät verbinden?",
+  "@connectTitle": {
+    "description": "Pairing confirmation dialog title"
+  },
+  "nameField": "Name: {name}",
+  "@nameField": {
+    "description": "Pairing confirmation row",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addressField": "Adresse: {host}:{port}",
+  "@addressField": {
+    "description": "Pairing confirmation row",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "port": {
+        "type": "num"
+      }
+    }
+  },
+  "confirmFingerprintWarning": "Fahre nur fort, wenn dieser Fingerabdruck mit dem auf dem anderen Gerät angezeigten übereinstimmt.",
+  "@confirmFingerprintWarning": {
+    "description": "Fingerprint warning in the pairing confirmation"
+  },
+  "connect": "Verbinden",
+  "@connect": {
+    "description": "Confirm pairing"
+  },
+  "pairedSuccessfully": "Gerät erfolgreich gekoppelt",
+  "@pairedSuccessfully": {
+    "description": "Snackbar after manual pairing"
+  },
+  "pairingFailed": "Koppeln fehlgeschlagen: {error}",
+  "@pairingFailed": {
+    "description": "Error after failed manual pairing",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "showPairingCode": "Kopplungscode anzeigen",
+  "@showPairingCode": {
+    "description": "QR generator page title"
+  },
+  "letOtherScan": "Lass das andere Gerät diesen Code scannen",
+  "@letOtherScan": {
+    "description": "Heading on the QR generator page"
+  },
+  "pairingIntro": "Erzeuge diesen Code auf dem Gerät, das die Dateien empfangen wird, und scanne ihn dann vom sendenden Gerät. Er enthält die LAN-Adresse und den Zertifikats-Fingerabdruck dieses Geräts.",
+  "@pairingIntro": {
+    "description": "Explanation on the QR generator page"
+  },
+  "generatePairingCode": "Kopplungscode erzeugen",
+  "@generatePairingCode": {
+    "description": "Generate a one-time pairing QR code"
+  },
+  "orEnterPin": "Oder gib diese PIN ein",
+  "@orEnterPin": {
+    "description": "Label above the generated PIN"
+  },
+  "newCode": "Neuer Code",
+  "@newCode": {
+    "description": "Regenerate the pairing QR code"
+  },
+  "trayPair": "Gerät koppeln",
+  "traySettings": "Einstellungen",
+  "trayShow": "Wishare anzeigen",
+  "@trayShow": {
+    "description": "Desktop tray menu item"
+  },
+  "trayExit": "Beenden",
+  "@trayExit": {
+    "description": "Desktop tray menu item"
+  },
+  "notificationIncoming": "Eingehend von {sender}",
+  "notificationBody": "{count, plural, =1{1 Element} other{{count} Elemente}} wartet auf deine Genehmigung",
+  "@notificationBody": {
+    "description": "Body of an incoming offer notification",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "notificationChannelName": "Eingehende Übertragungen",
+  "@notificationChannelName": {
+    "description": "Android notification channel name"
+  },
+  "notificationChannelDescription": "Jemand möchte dir Dateien senden",
+  "@notificationChannelDescription": {
+    "description": "Android notification channel description"
+  },
+  "@notificationIncoming": {
+    "description": "Notification title for an incoming offer",
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadLabel": "Herunterladen",
+  "@downloadLabel": {
+    "description": "Update button when a platform asset exists"
+  },
+  "viewRelease": "Release ansehen",
+  "@viewRelease": {
+    "description": "Update button when opening the release page"
+  },
+  "autoAccept": "Automatisch annehmen von gekoppelten Geräten",
+  "autoAcceptSubtitle": "Bestätigung für bereits gekoppelte Geräte überspringen"
+}

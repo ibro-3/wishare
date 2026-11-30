@@ -13,6 +13,10 @@ import '../../shared/l10n.dart';
 /// Close-to-tray interception is implemented: the window hides and the tray
 /// keeps a visible "Show Wishare" affordance plus an explicit exit action.
 abstract final class DesktopPlatform {
+  /// Set by main() so tray actions can deep-link through go_router. Kept as a
+  /// callback to avoid a static dependency from this platform layer to app.dart.
+  static void Function(String route)? openRoute;
+
   static Future<void> initialize() async {
     final desktop = Platform.isLinux || Platform.isWindows;
     if (!desktop) return;
@@ -68,6 +72,9 @@ abstract final class DesktopPlatform {
           items: [
             MenuItem(key: 'show', label: currentL10n.trayShow),
             MenuItem.separator(),
+            MenuItem(key: 'pair', label: currentL10n.trayPair),
+            MenuItem(key: 'settings', label: currentL10n.traySettings),
+            MenuItem.separator(),
             MenuItem(key: 'exit', label: currentL10n.trayExit),
           ],
         ),
@@ -102,6 +109,13 @@ class _TrayDelegate with TrayListener {
       case 'show':
         windowManager.show();
         windowManager.focus();
+      case 'pair':
+      case 'settings':
+        windowManager.show();
+        windowManager.focus();
+        DesktopPlatform.openRoute?.call(
+          menuItem.key == 'pair' ? '/pair' : '/settings',
+        );
       case 'exit':
         windowManager.setPreventClose(false).then((_) => exit(0));
     }

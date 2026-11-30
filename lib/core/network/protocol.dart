@@ -16,6 +16,9 @@ abstract final class WiProtocol {
   static const String headerToken = 'X-Wishare-Token';
   static const String headerFingerprint = 'X-Wishare-Fingerprint';
 
+  /// HMAC proof binding a session token to the SRP-6a session key.
+  static const String headerProof = 'X-Wishare-Proof';
+
   static const int chunkSize = 256 * 1024;
   static const Duration requestTimeout = Duration(seconds: 15);
 
@@ -65,12 +68,12 @@ class PairingPayload {
       throw FormatException('Pairing code has an invalid port: $port');
     }
 
-    // QR codes may carry abbreviated (but still well-formed) fingerprints;
-    // full 64-hex validation is reserved for TOFU pinning.
+    // A pairing code feeds TOFU pinning, so it must carry the full SHA-256
+    // fingerprint. Abbreviated values are safe to *display* but never to pin.
     final fingerprint = normaliseFingerprint(q['fp'] ?? '');
-    if (!RegExp(r'^[0-9A-F]{8,64}$').hasMatch(fingerprint)) {
+    if (!isValidFingerprint(fingerprint)) {
       throw const FormatException(
-        'Pairing code has an invalid certificate fingerprint',
+        'Pairing code needs a full 64-character certificate fingerprint',
       );
     }
 

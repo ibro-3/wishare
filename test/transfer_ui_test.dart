@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +42,9 @@ class _Transfers extends TransfersController {
 
 /// Fake network controller: records receiver decisions without binding a port.
 class _Network extends NetworkController {
-  final calls = <String>[];
+  _Network([List<String>? calls]) : calls = calls ?? <String>[];
+
+  final List<String> calls;
 
   @override
   Future<NetworkState> build() async {
@@ -64,6 +68,10 @@ class _Network extends NetworkController {
 
   @override
   Future<void> declineTransfer(String id) async => calls.add('decline:$id');
+
+  @override
+  Future<void> pauseTransfer(String id, bool paused) async =>
+      calls.add('pause:$id:$paused');
 }
 
 Transfer _transfer({
@@ -216,6 +224,43 @@ void main() {
     expect(find.text('Decline'), findsOneWidget);
   });
 
+  testWidgets('the receive screen can pause and resume an active transfer', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    Future<void> pumpStatus(TransferStatus status) async {
+      // A new ProviderScope only applies new overrides when it is freshly
+      // mounted, so unmount the previous tree first.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            transfersProvider.overrideWith(
+              () => _Transfers([
+                _transfer(status: status, transferredBytes: 100, speed: 100),
+              ]),
+            ),
+            networkProvider.overrideWith(() => _Network(calls)),
+          ],
+          child: MaterialApp(
+            theme: _theme(),
+            home: const Scaffold(body: ReceiveScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpStatus(TransferStatus.transferring);
+    await tester.tap(find.byTooltip('Pause transfer'));
+    expect(calls, contains('pause:t1:true'));
+
+    await pumpStatus(TransferStatus.paused);
+    expect(find.textContaining('Paused'), findsOneWidget);
+    await tester.tap(find.byTooltip('Resume transfer'));
+    expect(calls, contains('pause:t1:false'));
+  });
+
   testWidgets('active receive labels progress with the peer name', (
     tester,
   ) async {
@@ -257,6 +302,38 @@ void main() {
 
     expect(find.text('Drag files or folders here'), findsOneWidget);
     expect(find.text('Send to'), findsOneWidget);
+  });
+
+  testWidgets('send screen picks up files queued while it is mounted', (
+    tester,
+  ) async {
+    final temp = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('wishare-live-resend-'),
+    ))!;
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final file = File('${temp.path}${Platform.pathSeparator}photo.jpg');
+    await tester.runAsync(() => file.writeAsString('x'));
+
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: SendScreen())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Drag files or folders here'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SendScreen)),
+    );
+    container.read(resendFilesProvider.notifier).queue([
+      SelectedEntry(
+        relativePath: 'photo.jpg',
+        absolutePath: file.path,
+        size: 1,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('photo.jpg'), findsOneWidget);
+    expect(container.read(resendFilesProvider), isEmpty);
   });
 
   testWidgets('pending offers can be accepted and declined', (tester) async {

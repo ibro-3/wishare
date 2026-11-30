@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../crypto/pake.dart';
 import '../models/manifest.dart';
 import 'protocol.dart';
 
@@ -59,6 +60,8 @@ class WishareClient {
     this.senderId = '',
     this.token = '',
     this.senderFingerprint = '',
+    this.sessionKey,
+    this.onReconnect,
   });
 
   final String host;
@@ -70,6 +73,17 @@ class WishareClient {
   final String senderFingerprint;
   String senderId;
   String token;
+
+  /// SRP-derived key, present only after PAKE pairing. Used to prove session
+  /// possession on every authenticated request. Carried across reconnects so
+  /// a fresh client can resume a transfer with the same paired session.
+  List<int>? sessionKey;
+
+  /// Notified when a dropped connection triggers a retry, so the UI can show
+  /// a "reconnecting" phase instead of a generic failure.
+  final void Function()? onReconnect;
+
+  static const int _maxRetries = 3;
 
   /// Set by [cancelPairWait] so the UI can abort a long approval poll.
   bool _pairWaitCancelled = false;
@@ -84,6 +98,37 @@ class WishareClient {
   /// Close the reused connection. Safe to call more than once.
   void dispose() => _sharedClient?.close(force: true);
 
+  /// Drop the pooled connection so the next request renegotiates TLS and
+  /// re-verifies the pinned certificate after a network interruption.
+  void _reconnect() {
+    _sharedClient?.close(force: true);
+    _sharedClient = null;
+  }
+
+  /// Retry idempotent requests a bounded number of times with backoff. Chunk
+  /// offset mismatches are rethrown immediately so the coordinator can resume.
+  Future<T> _withRetry<T>(Future<T> Function() action) async {
+    Object? lastError;
+    for (var attempt = 0; attempt <= _maxRetries; attempt++) {
+      try {
+        return await action();
+      } on ChunkOffsetMismatchException {
+        rethrow;
+      } on SocketException catch (error) {
+        lastError = error;
+      } on TimeoutException catch (error) {
+        lastError = error;
+      }
+      if (attempt >= _maxRetries) break;
+      onReconnect?.call();
+      _reconnect();
+      await Future<void>.delayed(
+        Duration(milliseconds: 250 * (1 << attempt)),
+      );
+    }
+    throw lastError!;
+  }
+
   Uri _uri(String path, [Map<String, String>? query]) => Uri(
     scheme: WiProtocol.scheme,
     host: host,
@@ -95,7 +140,9 @@ class WishareClient {
   HttpClient get _client {
     final existing = _sharedClient;
     if (existing != null) return existing;
-    final client = HttpClient()..connectionTimeout = WiProtocol.requestTimeout;
+    final client = HttpClient()
+      ..connectionTimeout = WiProtocol.requestTimeout
+      ..idleTimeout = const Duration(seconds: 30);
     client.badCertificateCallback = (certificate, host, port) {
       final observed = sha256.convert(certificate.der).toString().toUpperCase();
       return normaliseFingerprint(observed) ==
@@ -138,11 +185,18 @@ class WishareClient {
     required String pin,
   }) async {
     senderId = id;
-    final result = await _jsonRequest(
-      'POST',
-      '/pair',
-      body: {'id': id, 'name': name, 'pin': pin},
-    );
+    final remoteInfo = await info();
+    final Map<String, dynamic> result;
+    if (remoteInfo['pake'] == true) {
+      result = await _pairWithPake(id: id, name: name, pin: pin);
+    } else {
+      // Older receivers still expect the raw PIN; keep them working.
+      result = await _jsonRequest(
+        'POST',
+        '/pair',
+        body: {'id': id, 'name': name, 'pin': pin},
+      );
+    }
     token = result['token'] as String;
     final returnedFingerprint = normaliseFingerprint(
       result['fingerprint'] as String? ?? '',
@@ -151,6 +205,42 @@ class WishareClient {
       throw const FormatException('Certificate fingerprint mismatch');
     }
     return token;
+  }
+
+  Future<Map<String, dynamic>> _pairWithPake({
+    required String id,
+    required String name,
+    required String pin,
+  }) async {
+    final challenge = await _jsonRequest('GET', '/pair-challenge');
+    final client = WiPake.newClient();
+    final salt = WiPake.decodeHex(challenge['salt'] as String? ?? '');
+    final A = client.generateClientCredentials(salt, WiPake.identity, utf8.encode(pin));
+    final B = WiPake.parsePublic(challenge['B'] as String? ?? '');
+    client.calculateSecret(B);
+    final m1 = client.calculateClientEvidenceMessage();
+    if (A == null || m1 == null) {
+      throw const FormatException('Could not create pairing proof');
+    }
+    final result = await _jsonRequest(
+      'POST',
+      '/pair',
+      body: {
+        'id': id,
+        'name': name,
+        'sid': challenge['sid'] as String? ?? '',
+        'A': WiPake.encodePublic(A),
+        'M1': WiPake.encodePublic(m1),
+      },
+    );
+    final m2 = WiPake.parsePublic(result['M2'] as String? ?? '');
+    if (!client.verifyServerEvidenceMessage(m2)) {
+      throw const FormatException('Pairing server could not be authenticated');
+    }
+    final key = client.calculateSessionKey();
+    if (key == null) throw const FormatException('Missing pairing session key');
+    sessionKey = WiPake.sessionKey(key);
+    return result;
   }
 
   /// Ask a nearby receiver to approve pairing without a QR code or PIN.
@@ -228,10 +318,11 @@ class WishareClient {
       int transferredBytes,
       int offset,
       bool declined,
+      bool paused,
       String? status,
     })
   >
-  status(String transferId, {String? relativePath}) async {
+  status(String transferId, {String? relativePath}) => _withRetry(() async {
     final query = <String, String>{'transferId': transferId};
     if (relativePath != null) query['path'] = encodePath(relativePath);
     final result = await _jsonRequest('GET', '/status', query: query);
@@ -240,9 +331,10 @@ class WishareClient {
       transferredBytes: _asInt(result['transferredBytes']),
       offset: _asInt(result['offset']),
       declined: result['declined'] is bool ? result['declined'] as bool : false,
+      paused: result['paused'] is bool ? result['paused'] as bool : false,
       status: result['status'] as String?,
     );
-  }
+  });
 
   static int _asInt(Object? value) =>
       value is int ? value : (value is num ? value.toInt() : 0);
@@ -253,7 +345,24 @@ class WishareClient {
   }) async {
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
-      final state = await status(transferId);
+      late final ({
+        bool accepted,
+        int transferredBytes,
+        int offset,
+        bool declined,
+        bool paused,
+        String? status,
+      }) state;
+      try {
+        state = await status(transferId);
+      } on TransferDeclinedException {
+        rethrow;
+      } on Object {
+        // A brief Wi-Fi hiccup must not abort a transfer a human may still
+        // accept. Retry until the deadline, matching pair-approval polling.
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        continue;
+      }
       if (state.declined) {
         throw TransferDeclinedException(transferId, status: state.status);
       }
@@ -266,6 +375,20 @@ class WishareClient {
   /// Send one file chunk. Returns the number of bytes acknowledged by the
   /// receiver; a 409 response means the receiver's offset differs (resume).
   Future<int> sendChunk({
+    required String transferId,
+    required String relativePath,
+    required int offset,
+    required Uint8List bytes,
+  }) => _withRetry(
+    () => _sendChunkOnce(
+      transferId: transferId,
+      relativePath: relativePath,
+      offset: offset,
+      bytes: bytes,
+    ),
+  );
+
+  Future<int> _sendChunkOnce({
     required String transferId,
     required String relativePath,
     required int offset,
@@ -322,6 +445,10 @@ class WishareClient {
       WiProtocol.headerFingerprint,
       senderFingerprint.isEmpty ? expectedFingerprint : senderFingerprint,
     );
+    final key = sessionKey;
+    if (key != null) {
+      request.headers.set(WiProtocol.headerProof, WiPake.proof(key, token));
+    }
   }
 
   Future<Map<String, dynamic>> _jsonRequest(

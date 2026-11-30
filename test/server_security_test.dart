@@ -184,6 +184,23 @@ void main() {
     expect(status.body['declined'], isTrue);
   });
 
+  test('a retry can re-offer the same transfer id idempotently', () async {
+    final headers = await pairedHeaders();
+    const transferId = '123e4567-e89b-12d3-a456-426614174001';
+    final manifest = TransferManifest(
+      transferId: transferId,
+      senderId: 'sender-device',
+      senderName: 'Sender',
+      rootName: 'Files',
+      entries: const [TransferFileEntry(relativePath: 'a.txt', size: 0)],
+      totalBytes: 0,
+    );
+    final first = await post('/request', manifest.toJson(), headers: headers);
+    expect(first.status, 202);
+    final retry = await post('/request', manifest.toJson(), headers: headers);
+    expect(retry.status, 202);
+  });
+
   Future<({int status, Map<String, dynamic> body})> putChunk({
     required Map<String, String> headers,
     required String transferId,

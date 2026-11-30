@@ -134,6 +134,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionConnectionHelp => 'Connection help';
 
   @override
+  String get sectionKeyboardShortcuts => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsIntro => 'Use these shortcuts to move between sections:';
+
+  @override
+  String get noDevicesHint =>
+      'Both devices must be on the same Wi-Fi. If discovery is blocked, use Pair to scan a code or enter an address manually.';
+
+  @override
+  String get openConnectionHelp => 'Connection help';
+
+  @override
+  String get searchSettings => 'Search settings';
+
+  @override
+  String get noSettingsFound => 'No matching settings';
+
+  @override
+  String get searchKeywordsThisDevice =>
+      'name, device, fingerprint, identity, rename';
+
+  @override
+  String get searchKeywordsUpdates =>
+      'update, version, download, release, github';
+
+  @override
+  String get searchKeywordsAppearance =>
+      'theme, language, colour, color, contrast, haptics, dark, light';
+
+  @override
+  String get searchKeywordsSharing =>
+      'folder, download, discovery, broadcast, notification, minimized';
+
+  @override
+  String get searchKeywordsConnectionHelp =>
+      'firewall, connection, help, wifi, network, port, troubleshooting';
+
+  @override
+  String get searchKeywordsKeyboardShortcuts =>
+      'keyboard, shortcut, ctrl, keys, meta';
+
+  @override
+  String get haptics => 'Haptic feedback';
+
+  @override
+  String get hapticsSubtitle => 'Subtle feedback on actions and transfers';
+
+  @override
+  String get reconnecting => 'Connection lost — reconnecting…';
+
+  @override
+  String get resuming => 'Resuming from the last received byte';
+
+  @override
+  String get retryTransfer => 'Retry transfer';
+
+  @override
+  String get shareViaBrowser => 'Share via browser';
+
+  @override
+  String get browserShareTitle => 'Open this link on the other device';
+
+  @override
+  String get browserShareHint =>
+      'Both devices must be on the same Wi-Fi. Your browser may warn about the self-signed certificate — compare the fingerprint shown on the receiving device before continuing.';
+
+  @override
+  String get browserShareExpiry => 'This link expires in 30 minutes.';
+
+  @override
+  String get copyLink => 'Copy link';
+
+  @override
+  String get linkCopied => 'Link copied to clipboard';
+
+  @override
+  String shortcutRow(String label, String keys) {
+    return '$label — $keys';
+  }
+
+  @override
   String get deviceNameTitle => 'Device name';
 
   @override
@@ -261,6 +343,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get broadcastPresenceSubtitle => 'Let other devices find this one';
+
+  @override
+  String get autoAccept => 'Auto-accept from paired devices';
+
+  @override
+  String get autoAcceptSubtitle =>
+      'Skip the approval prompt for devices you already paired';
 
   @override
   String get notifications => 'Notifications';
@@ -407,6 +496,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phaseTransferring => 'Transferring';
 
   @override
+  String get phasePaused => 'Paused';
+
+  @override
+  String get pauseTransfer => 'Pause transfer';
+
+  @override
+  String get resumeTransfer => 'Resume transfer';
+
+  @override
   String get phaseReceiving => 'Receiving';
 
   @override
@@ -493,6 +591,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectTransfer => 'Select a transfer to see its details';
+
+  @override
+  String get searchHistory => 'Search history';
+
+  @override
+  String get noTransfersFound => 'No matching transfers';
+
+  @override
+  String get sortHistory => 'Sort history';
+
+  @override
+  String get sortNewest => 'Newest first';
+
+  @override
+  String get sortOldest => 'Oldest first';
+
+  @override
+  String get sortLargest => 'Largest first';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String get sendAgain => 'Send again';
+
+  @override
+  String get resendFilesMissing => 'Those files are no longer on this device';
 
   @override
   String get noTransfers => 'No transfers yet';
@@ -659,6 +787,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newCode => 'New code';
+
+  @override
+  String get trayPair => 'Pair a device';
+
+  @override
+  String get traySettings => 'Settings';
 
   @override
   String get trayShow => 'Show Wishare';

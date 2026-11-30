@@ -179,72 +179,119 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     );
   }
 
+  Widget _hostField() => TextField(
+    controller: _host,
+    decoration: InputDecoration(labelText: context.l10n.ipAddress),
+    keyboardType: TextInputType.url,
+  );
+
+  Widget _portField() => TextField(
+    controller: _port,
+    decoration: InputDecoration(labelText: context.l10n.port),
+    keyboardType: TextInputType.number,
+  );
+
+  Widget _pinField() => TextField(
+    controller: _pin,
+    decoration: InputDecoration(labelText: context.l10n.pinLabel),
+    keyboardType: TextInputType.number,
+    maxLength: 6,
+  );
+
+  Widget _fingerprintField() => TextField(
+    controller: _fingerprint,
+    decoration: InputDecoration(
+      labelText: context.l10n.certificateFingerprintLabel,
+    ),
+  );
+
   Widget _manualForm(BuildContext context, ColorScheme scheme, TextTheme text) {
     return WiContentWidth(
+      maxWidth: 720,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(context.l10n.enterPairingDetails, style: text.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-              _cameraSupported
-                  ? context.l10n.manualIntro
-                  : context.l10n.noCameraIntro,
-              style: text.bodySmall,
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              controller: _host,
-              decoration: InputDecoration(labelText: context.l10n.ipAddress),
-              keyboardType: TextInputType.url,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _port,
-              decoration: InputDecoration(labelText: context.l10n.port),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _pin,
-              decoration: InputDecoration(labelText: context.l10n.pinLabel),
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _fingerprint,
-              decoration: InputDecoration(
-                labelText: context.l10n.certificateFingerprintLabel,
-              ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _fetchFingerprint,
-              icon: const Icon(Icons.verified_user_outlined),
-              label: Text(context.l10n.fetchFingerprint),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _error!,
-                style: text.bodySmall?.copyWith(color: scheme.error),
-              ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _busy ? null : _pairManually,
-              child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(context.l10n.pair),
-            ),
-          ],
+        // From the responsive-layout skill: read the parent's allocated width
+        // and pair related fields side-by-side on wide windows. My design
+        // decision: 560dp breakpoint and a 16dp gap between columns.
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 560;
+            final addressRow = wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 3, child: _hostField()),
+                      const SizedBox(width: 16),
+                      Expanded(flex: 1, child: _portField()),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _hostField(),
+                      const SizedBox(height: 16),
+                      _portField(),
+                    ],
+                  );
+            final secretRow = wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _pinField()),
+                      const SizedBox(width: 16),
+                      Expanded(flex: 3, child: _fingerprintField()),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _pinField(),
+                      const SizedBox(height: 16),
+                      _fingerprintField(),
+                    ],
+                  );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(context.l10n.enterPairingDetails, style: text.headlineSmall),
+                const SizedBox(height: 8),
+                Text(
+                  _cameraSupported
+                      ? context.l10n.manualIntro
+                      : context.l10n.noCameraIntro,
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 24),
+                addressRow,
+                const SizedBox(height: 16),
+                secretRow,
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _fetchFingerprint,
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: Text(context.l10n.fetchFingerprint),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    _error!,
+                    style: text.bodySmall?.copyWith(color: scheme.error),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _busy ? null : _pairManually,
+                  child: _busy
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(context.l10n.pair),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

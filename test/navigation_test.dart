@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,36 @@ void main() {
     appRouter.pop();
     await tester.pumpAndSettle();
     expect(find.text('Receive'), findsWidgets);
+  });
+
+  testWidgets('a settings deep link selects the requested section', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+    appRouter.go('/settings?section=appearance');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(
+      tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
+      2,
+    );
   });
 
   testWidgets('the scanner can open the QR generator for the other device', (
@@ -338,6 +369,66 @@ void main() {
     expect(style.fontWeight, FontWeight.w700);
     expect(style.letterSpacing, 0.15);
     expect(style.fontSize, 16);
+  });
+
+  testWidgets('keyboard shortcuts switch top-level destinations', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Ctrl+2 -> Receive, Ctrl+3 -> History, matching the documented shortcuts.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.pumpAndSettle();
+    expect(find.text('Receive'), findsWidgets);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.pumpAndSettle();
+    expect(find.text('History'), findsWidgets);
+  });
+  testWidgets('Ctrl+P opens pairing', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => appRouter.go('/send'));
+    final theme = WishareTheme.build(
+      WishareTheme.baseline(Brightness.light),
+      contrast: WiContrast.standard,
+      reduceMotion: true,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
+        child: MaterialApp.router(routerConfig: appRouter, theme: theme),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await tester.pumpAndSettle();
+
+    expect(appRouter.state.uri.path, '/pair');
   });
 }
 

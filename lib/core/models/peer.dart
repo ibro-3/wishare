@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../network/protocol.dart';
 import 'parse_helpers.dart';
 
@@ -15,6 +17,7 @@ class Peer {
     this.certificateFingerprint,
     this.pinnedCertificate,
     this.sessionToken,
+    this.sessionKey,
     this.pairingMethod,
     this.pairedAt,
     this.lastSeen,
@@ -29,6 +32,10 @@ class Peer {
   final String? certificateFingerprint;
   final String? pinnedCertificate;
   final String? sessionToken;
+
+  /// SRP-6a session key from PAKE pairing, needed to prove possession when a
+  /// connection is rebuilt mid-transfer.
+  final List<int>? sessionKey;
   final PairingMethod? pairingMethod;
   final DateTime? pairedAt;
   final DateTime? lastSeen;
@@ -55,6 +62,7 @@ class Peer {
     String? certificateFingerprint,
     String? pinnedCertificate,
     String? sessionToken,
+    List<int>? sessionKey,
     PairingMethod? pairingMethod,
     DateTime? pairedAt,
     DateTime? lastSeen,
@@ -70,6 +78,7 @@ class Peer {
           certificateFingerprint ?? this.certificateFingerprint,
       pinnedCertificate: pinnedCertificate ?? this.pinnedCertificate,
       sessionToken: sessionToken ?? this.sessionToken,
+      sessionKey: sessionKey ?? this.sessionKey,
       pairingMethod: pairingMethod ?? this.pairingMethod,
       pairedAt: pairedAt ?? this.pairedAt,
       lastSeen: lastSeen ?? this.lastSeen,
@@ -86,6 +95,7 @@ class Peer {
     'certificateFingerprint': certificateFingerprint,
     'pinnedCertificate': pinnedCertificate,
     'sessionToken': sessionToken,
+    'sessionKey': sessionKey == null ? null : base64.encode(sessionKey!),
     'pairingMethod': pairingMethod?.name,
     'pairedAt': pairedAt?.toIso8601String(),
     'lastSeen': lastSeen?.toIso8601String(),
@@ -101,6 +111,7 @@ class Peer {
     certificateFingerprint: text(json['certificateFingerprint']),
     pinnedCertificate: text(json['pinnedCertificate']),
     sessionToken: text(json['sessionToken']),
+    sessionKey: _decodeKey(json['sessionKey']),
     pairingMethod: enumByName(PairingMethod.values, json['pairingMethod']),
     pairedAt: dateTime(json['pairedAt']),
     lastSeen: dateTime(json['lastSeen']),
@@ -108,4 +119,13 @@ class Peer {
         enumByName(TrustLevel.values, json['trustLevel']) ??
         TrustLevel.untrusted,
   );
+
+  static List<int>? _decodeKey(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    try {
+      return base64.decode(value);
+    } on FormatException {
+      return null;
+    }
+  }
 }

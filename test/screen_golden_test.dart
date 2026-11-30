@@ -183,6 +183,27 @@ void main() {
     );
   });
 
+  testWidgets('Send empty state Spanish golden', (tester) async {
+    tester.view.physicalSize = const Size(400, 620);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _host(
+          const SendScreen(),
+          locale: const Locale('es'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(SendScreen),
+      matchesGoldenFile('goldens/send_empty_es.png'),
+    );
+  });
+
   testWidgets('Receive empty state RTL golden', (tester) async {
     tester.view.physicalSize = const Size(400, 620);
     tester.view.devicePixelRatio = 1;

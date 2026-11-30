@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/app_localizations_ar.dart';
+import '../l10n/app_localizations_de.dart';
 import '../l10n/app_localizations_en.dart';
+import '../l10n/app_localizations_es.dart';
+import '../l10n/app_localizations_fr.dart';
 
 /// My design decision (not in the localization skill): a context without a
 /// `MaterialApp` localizations delegate falls back to English. Production apps
@@ -21,6 +24,9 @@ extension WiL10n on BuildContext {
 AppLocalizations l10nForLocale(Locale? locale) =>
     switch (locale?.languageCode) {
       'ar' => AppLocalizationsAr(),
+      'de' => AppLocalizationsDe(),
+      'es' => AppLocalizationsEs(),
+      'fr' => AppLocalizationsFr(),
       _ => _fallback,
     };
 

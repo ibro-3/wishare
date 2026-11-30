@@ -80,5 +80,17 @@ void main() {
 
     expect(find.text('Drag files or folders here'), findsNothing);
     expect(find.text('report.txt'), findsOneWidget);
+
+    // Dropping the same path again must not add a duplicate row.
+    await tester.runAsync(() async {
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'desktop_drop',
+        codec.encodeMethodCall(MethodCall('performOperation', [file.path])),
+        (_) {},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('report.txt'), findsOneWidget);
   });
 }

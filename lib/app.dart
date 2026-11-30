@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/models/pair_request.dart';
+import 'core/platform/haptics.dart';
 import 'l10n/app_localizations.dart';
 import 'core/models/settings.dart';
 import 'core/models/transfer.dart';
@@ -162,6 +163,7 @@ class WishareApp extends ConsumerWidget {
         ? null
         : localeFromCode(settings.locale!);
     setAppLocale(locale);
+    WiHaptics.configure(settings.hapticsEnabled);
     // Read the platform setting from the view: MaterialApp inserts MediaQuery
     // below itself, so maybeDisableAnimationsOf(context) is always null here.
     final reduceMotion = MediaQueryData.fromView(View.of(context))
@@ -286,11 +288,6 @@ class _AppShellState extends ConsumerState<AppShell> {
               // From M3: up to two trailing icon buttons. The second is a
               // shortcut to this device's identity in Settings.
               IconButton(
-                tooltip: context.l10n.sectionThisDevice,
-                icon: const Icon(Icons.badge_outlined),
-                onPressed: () => context.pushNamed('settings'),
-              ),
-              IconButton(
                 tooltip: updateAvailable
                     ? context.l10n.settingsUpdateTooltip
                     : context.l10n.settingsTooltip,
@@ -356,6 +353,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               control: true,
             ): () =>
                 context.pushNamed('settings'),
+            const SingleActivator(LogicalKeyboardKey.keyP, control: true): () =>
+                context.pushNamed('pair'),
+            const SingleActivator(LogicalKeyboardKey.keyP, meta: true): () =>
+                context.pushNamed('pair'),
           },
           child: shell,
         );
@@ -379,7 +380,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       position: RelativeRect.fromLTRB(origin.dx, top, 0, 0),
       color: Theme.of(context).colorScheme.surfaceContainer,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(WiRadius.medium),
+        borderRadius: BorderRadius.circular(WiRadius.largeIncreased),
       ),
       items: [
         PopupMenuItem(
@@ -415,6 +416,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       ],
     );
     if (!mounted || choice == null) return;
+    WiHaptics.selection();
     switch (choice) {
       case 'scan':
         context.pushNamed('scan');
@@ -432,6 +434,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   );
 
   void _selectDestination(int index) {
+    WiHaptics.selection();
     widget.navigationShell.goBranch(
       index,
       initialLocation: index == widget.navigationShell.currentIndex,
@@ -555,8 +558,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       },
     );
     if (approved == true) {
+      WiHaptics.confirm();
       await ref.read(networkProvider.notifier).approvePairRequest(request.id);
     } else {
+      WiHaptics.warning();
       await ref.read(networkProvider.notifier).declinePairRequest(request.id);
     }
     if (mounted) {
@@ -565,6 +570,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _showCompletion(Transfer transfer) {
+    WiHaptics.success();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(

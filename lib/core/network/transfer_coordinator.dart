@@ -145,6 +145,10 @@ class TransferCoordinator {
     required TransferManifest manifest,
     required List<SelectedEntry> entries,
     required void Function(int transferredBytes, double speed) onProgress,
+    void Function(int offset)? onResume,
+    /// A paused transfer waits before the next chunk. The receiver sees only
+    /// a slow sender, so no protocol change is required.
+    Future<void> Function()? waitBeforeChunk,
   }) async {
     var transferred = 0;
     final started = DateTime.now();
@@ -159,11 +163,13 @@ class TransferCoordinator {
       // A stale receiver offset must never exceed the local file length.
       if (offset < 0) offset = 0;
       if (offset > fileLength) offset = fileLength;
+      if (offset > 0) onResume?.call(offset);
       transferred += offset;
 
       final raf = await file.open();
       try {
         while (offset < fileLength) {
+          if (waitBeforeChunk != null) await waitBeforeChunk();
           await raf.setPosition(offset);
           // `RandomAccessFile.read` takes a byte *length*. `File.openRead`'s
           // second argument is an absolute end position, so passing the chunk

@@ -7,6 +7,11 @@ No account, no cloud, no relay: devices on the same network discover each other,
 pair once with a QR code (certificate fingerprint + PIN), then exchange files
 directly over HTTPS with resumable chunks and SHA-256 verification.
 
+The pairing PIN is never sent over the network: an SRP-6a PAKE proves knowledge
+of it on both sides and binds the session token to the derived key. Selected
+files can also be hosted on the sender's HTTPS server for a browser on the same
+LAN to download — no app needed on the receiving device.
+
 ## Current status (v0.5.0)
 
 Implemented:
@@ -20,19 +25,48 @@ Implemented:
 - Three top-level destinations (Send, Receive, History) with an M3 navigation
   rail from 600dp up and a bottom bar below that. History can be filtered by
   direction, and Settings remains a trailing app-bar action.
+- Secure pairing: the PIN is a PAKE password (SRP-6a, RFC 5054 2048-bit group)
+  rather than a transmitted secret. A proof header binds every authenticated
+  request to the session key, so a stolen token alone is useless. The legacy
+  PIN POST remains for older clients; new pairing codes require the full
+  64-character certificate fingerprint for TOFU pinning.
+- Browser sharing: **Share via browser** hosts the selected files on the
+  sender's HTTPS server behind a 30-minute, rate-limited numeric code. The QR
+  or copied link opens a download page in any browser on the same LAN. Browsers
+  warn about the self-signed certificate — compare the fingerprint shown in the
+  dialog before accepting.
+- Resilient transfers: dropped connections are retried with backoff and TLS is
+  renegotiated, a reconnecting/resuming phase is shown in the UI, and a failed
+  transfer can be **Retried** from the receiver's last acknowledged byte.
+- Haptic feedback: subtle, opt-out feedback on navigation, pairing decisions,
+  transfer acceptance and completion (Appearance → Haptic feedback).
+- Settings has a contained search bar that filters sections, larger grouped
+  containers using M3 region/shape/color roles, and an emphasized section heading.
+- Keyboard shortcuts (Ctrl/⌘+N, Ctrl/⌘+P, Ctrl+1/2/3/4, Ctrl+,) are
+  discoverable in a Settings disclosure card, so the desktop multi-input
+  support is self-documenting.
 - Accessibility semantics for device rows and progress, with automated
-  tap-target and contrast guideline tests for the main screens.
-- Localization: all UI strings live in `lib/l10n/*.arb` (English template and
-  Arabic). The Appearance section has a Language switch (System / English /
-  العربية); the chosen locale also localizes the desktop tray menu and Android
-  offer notifications. Regenerate classes with `flutter pub get`.
+  tap-target and contrast guideline tests for the main screens. Screen goldens
+  cover light, dark, high-contrast, Arabic RTL and Spanish variants.
+- Localization: all UI strings live in `lib/l10n/*.arb` (English template plus
+  Arabic, Spanish, French and German translations). The Appearance section has
+  a Language menu (System / English / Deutsch / Español / Français / العربية);
+  the chosen locale also localizes the desktop tray menu and Android offer
+  notifications. Regenerate classes with `flutter gen-l10n`.
 - Pairing links: `wishare://pair?host=…&port=…&name=…&pin=…&fp=…` opens the app
   (Android), prefills manual entry under `/scan`, and still requires a
   fingerprint confirmation. Unknown paths land on a "Page not found" screen
   with a shortcut back to Send.
 - Adaptive layout: the 600dp bar/rail switch follows the parent width via
   `LayoutBuilder`; content is centred with a maximum width and the device list
-  becomes a grid on wide windows.
+  becomes a grid on wide windows. Settings switches to a two-pane layout with
+  an extended navigation rail from 840dp up, the Receive tab shows pending
+  offers and active transfers side-by-side, the pairing screen places the QR
+  code beside the PIN/fingerprint details, and the manual-entry form pairs
+  host/port and PIN/fingerprint fields into rows on wide windows.
+- Web/deep linking: `usePathUrlStrategy()` removes the `#` fragment from URLs;
+  Android App Links handle verified HTTPS pairing links alongside the custom
+  `wishare://` scheme.
 - Per-branch navigation: `StatefulShellRoute` keeps a stack per destination;
   transfer details are linkable as `/history/:id` and Back returns to History.
   The Pair FAB opens an expressive three-action menu.
@@ -46,7 +80,9 @@ Implemented:
   download, completion notification, visible in the Downloads app); desktop
   opens the asset in the browser. A release-page fallback is used when no
   matching asset exists.
-- M3 Expressive theme layer: exact radius scale, emphasized type built from
+- M3 Expressive theme layer: exact radius scale (including the bold
+  `largeIncreased` 20dp / `extraLargeIncreased` 32dp steps used on hero
+  surfaces like the drop zone and FAB menu), emphasized type built from
   published tokens, colour-role mapping, dynamic colour with static baseline
   fallback, contrast levels, and spring values mapped to Flutter's
   `SpringSimulation`.
@@ -56,8 +92,8 @@ Implemented:
   Settings, Pair and Scan are pushed pages, so back returns to the previous
   destination; tab scroll positions are preserved. Send to lists every known
   device with paired ones on top: pick files or a folder and tap a paired
-  device to send, or use the inline Pair button for nearby devices. Bottom
-  sheets on phones, dialogs on desktop.
+  device to send, or use the inline Pair button for nearby devices. Decisions
+  that need confirmation use M3 basic dialogs on all platforms.
 - Device discovery via a DNS-SD mDNS querier and responder
   (`_wishare._tcp.local`) plus a UDP broadcast heartbeat, with manual IP/QR
   fallback. Both paths are bound to the same LAN interface as the QR address,

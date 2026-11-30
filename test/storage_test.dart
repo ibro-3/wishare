@@ -18,6 +18,25 @@ void main() {
     expect(store.loadTransfers(), isEmpty);
   });
 
+  test('haptics preference round-trips and defaults to enabled', () async {
+    final defaults = AppSettings.initial('/tmp/wishare');
+    expect(defaults.hapticsEnabled, isTrue);
+
+    final updated = defaults.copyWith(hapticsEnabled: false);
+    final restored = AppSettings.fromJson(updated.toJson(), '/tmp/wishare');
+    expect(restored.hapticsEnabled, isFalse);
+
+    final legacy = AppSettings.fromJson({'themeMode': 'system'}, '/tmp/wishare');
+    expect(legacy.hapticsEnabled, isTrue);
+    expect(legacy.autoAcceptPaired, isFalse);
+
+    final autoAccept = defaults.copyWith(autoAcceptPaired: true);
+    expect(
+      AppSettings.fromJson(autoAccept.toJson(), '/tmp/wishare').autoAcceptPaired,
+      isTrue,
+    );
+  });
+
   test('stale enum names and bad numbers fall back to defaults', () async {
     final json = jsonDecode(
       '{"themeMode":"future-mode","contrast":"future","maxFiles":"oops"}',

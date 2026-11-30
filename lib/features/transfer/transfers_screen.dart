@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/models/transfer.dart';
+import '../../core/network/transfer_coordinator.dart' show SelectedEntry;
 import '../../core/state/providers.dart';
+import '../../core/theme/wishare_shape.dart';
 import '../../core/theme/wishare_type.dart';
 import '../../shared/format.dart';
 import '../../shared/l10n.dart';
@@ -20,6 +25,16 @@ extension _HistoryFilterLabel on _HistoryFilter {
   };
 }
 
+enum _HistorySort { newest, oldest, largest }
+
+extension _HistorySortLabel on _HistorySort {
+  String label(BuildContext context) => switch (this) {
+    _HistorySort.newest => context.l10n.sortNewest,
+    _HistorySort.oldest => context.l10n.sortOldest,
+    _HistorySort.largest => context.l10n.sortLargest,
+  };
+}
+
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
 
@@ -28,23 +43,43 @@ class HistoryScreen extends ConsumerStatefulWidget {
 }
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
   String? _selectedId;
   _HistoryFilter _filter = _HistoryFilter.all;
+  _HistorySort _sort = _HistorySort.newest;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(transfersProvider).value ?? const <Transfer>[];
     final transfers = all.where((transfer) {
-      return switch (_filter) {
+      final directionMatches = switch (_filter) {
         _HistoryFilter.all => true,
         _HistoryFilter.sent => transfer.direction == TransferDirection.outgoing,
         _HistoryFilter.received =>
           transfer.direction == TransferDirection.incoming,
       };
-    }).toList();
+      if (!directionMatches || _query.isEmpty) return directionMatches;
+      // Match the peer and the file names, so searching a filename finds the
+      // transfer that carried it.
+      return transfer.peerName.toLowerCase().contains(_query) ||
+          transfer.files.any(
+            (file) => file.relativePath.toLowerCase().contains(_query),
+          );
+    }).toList()
+      ..sort(switch (_sort) {
+        _HistorySort.newest => (a, b) => b.createdAt.compareTo(a.createdAt),
+        _HistorySort.oldest => (a, b) => a.createdAt.compareTo(b.createdAt),
+        _HistorySort.largest => (a, b) => b.totalBytes.compareTo(a.totalBytes),
+      });
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final twoPane = MediaQuery.sizeOf(context).width >= 840;
 
     Transfer? selected;
     for (final transfer in transfers) {
@@ -52,39 +87,44 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     selected ??= transfers.isEmpty ? null : transfers.first;
 
-    final Widget body;
-    if (twoPane) {
-      body = Row(
-        children: [
-          SizedBox(
-            width: 360,
-            child: _list(
-              context,
-              transfers,
-              text,
-              scheme,
-              ref,
-              (transfer) => setState(() => _selectedId = transfer.id),
-              _emptyMessage,
+    // From the responsive-layout skill: read the parent's allocated width
+    // with LayoutBuilder, not the whole window. Inside the shell a navigation
+    // rail already consumes space, so a MediaQuery-based decision would pick
+    // the two-pane layout while the content area is actually too narrow.
+    Widget buildBody(bool twoPane, String emptyMessage, bool groupByDate) {
+      if (twoPane) {
+        return Row(
+          children: [
+            SizedBox(
+              width: 360,
+              child: _list(
+                context,
+                transfers,
+                text,
+                scheme,
+                ref,
+                (transfer) => setState(() => _selectedId = transfer.id),
+                emptyMessage,
+                groupByDate,
+              ),
             ),
-          ),
-          VerticalDivider(width: 1, color: scheme.outlineVariant),
-          Expanded(
-            child: selected == null
-                ? Center(
-                    child: Text(
-                      context.l10n.selectTransfer,
-                      style: text.bodySmall,
+            VerticalDivider(width: 1, color: scheme.outlineVariant),
+            Expanded(
+              child: selected == null
+                  ? Center(
+                      child: Text(
+                        context.l10n.selectTransfer,
+                        style: text.bodySmall,
+                      ),
+                    )
+                  : WiContentWidth(
+                      child: TransferDetail(transfer: selected, ref: ref),
                     ),
-                  )
-                : WiContentWidth(
-                    child: TransferDetail(transfer: selected, ref: ref),
-                  ),
-          ),
-        ],
-      );
-    } else {
-      body = _list(
+            ),
+          ],
+        );
+      }
+      return _list(
         context,
         transfers,
         text,
@@ -94,7 +134,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           'transferDetail',
           pathParameters: {'id': transfer.id},
         ),
-        _emptyMessage,
+        emptyMessage,
+        groupByDate,
       );
     }
 
@@ -102,33 +143,112 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     // emphasized type style rather than the baseline one.
     final filters = Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: SegmentedButton<_HistoryFilter>(
-        segments: [
-          for (final filter in _HistoryFilter.values)
-            ButtonSegment(
-              value: filter,
-              label: Text(
-                filter.label(context),
-                style: filter == _filter
-                    ? context.emphasizedText.labelLarge
-                    : text.labelLarge,
-              ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SegmentedButton<_HistoryFilter>(
+              segments: [
+                for (final filter in _HistoryFilter.values)
+                  ButtonSegment(
+                    value: filter,
+                    label: Text(
+                      filter.label(context),
+                      style: filter == _filter
+                          ? context.emphasizedText.labelLarge
+                          : text.labelLarge,
+                    ),
+                  ),
+              ],
+              selected: {_filter},
+              onSelectionChanged: (value) {
+                if (value.isNotEmpty) setState(() => _filter = value.first);
+              },
             ),
+          ),
+          const SizedBox(width: 4),
+          // From M3: a trailing icon button opens the overflow menu instead of
+          // adding a fourth segment that would not fit on compact widths.
+          PopupMenuButton<_HistorySort>(
+            tooltip: context.l10n.sortHistory,
+            icon: const Icon(Icons.sort),
+            onSelected: (value) => setState(() => _sort = value),
+            itemBuilder: (menuContext) => [
+              for (final option in _HistorySort.values)
+                PopupMenuItem(
+                  value: option,
+                  child: Text(option.label(menuContext)),
+                ),
+            ],
+          ),
         ],
-        selected: {_filter},
-        onSelectionChanged: (value) {
-          if (value.isNotEmpty) setState(() => _filter = value.first);
-        },
       ),
     );
+
+    // From M3: the same contained search bar used in Settings, kept compact
+    // above the direction filter. My design decision: matching peer names and
+    // file names, case-insensitively.
+    final search = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) =>
+            setState(() => _query = value.trim().toLowerCase()),
+        decoration: InputDecoration(
+          hintText: context.l10n.searchHistory,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: context.l10n.clearAll,
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _query = '');
+                  },
+                ),
+          filled: true,
+          fillColor: scheme.surfaceContainerHighest,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(WiRadius.full),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+
+    final emptyMessage = _query.isEmpty ? _emptyMessage : context.l10n.noTransfersFound;
 
     // Hosted inside the app shell, which supplies the app bar and safe area.
     return Column(
       children: [
+        search,
         filters,
-        Expanded(child: body),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => buildBody(
+              constraints.maxWidth >= 840,
+              emptyMessage,
+              _sort != _HistorySort.largest,
+            ),
+          ),
+        ),
       ],
     );
+  }
+
+  /// Date headings use local calendar days so "Today" means today for the
+  /// user, not a rolling 24 hours. Older dates use the locale's own format.
+  String _groupLabel(BuildContext context, DateTime createdAt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(createdAt.year, createdAt.month, createdAt.day);
+    if (day == today) return context.l10n.today;
+    if (day == DateTime(today.year, today.month, today.day - 1)) {
+      return context.l10n.yesterday;
+    }
+    // MaterialLocalizations formats with the active locale and works without
+    // tests having to initialise intl locale data themselves.
+    return MaterialLocalizations.of(context).formatCompactDate(createdAt);
   }
 
   String get _emptyMessage => switch (_filter) {
@@ -145,6 +265,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     WidgetRef ref,
     void Function(Transfer) onSelected,
     String emptyMessage,
+    bool groupByDate,
   ) {
     if (transfers.isEmpty) {
       return Center(
@@ -162,13 +283,37 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       );
     }
+    // Date headings only make sense for date-ordered lists. With "largest
+    // first", days can interleave and the same heading would repeat.
+    final rows = <Object>[];
+    if (!groupByDate) {
+      rows.addAll(transfers);
+    } else {
+      String? previousGroup;
+      for (final transfer in transfers) {
+        final group = _groupLabel(context, transfer.createdAt);
+        if (group != previousGroup) {
+          rows.add(group);
+          previousGroup = group;
+        }
+        rows.add(transfer);
+      }
+    }
+
     return ListView.separated(
       key: const PageStorageKey<String>('history'),
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-      itemCount: transfers.length,
+      itemCount: rows.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
-        final transfer = transfers[index];
+        final row = rows[index];
+        if (row is String) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(row, style: context.emphasizedText.titleSmall),
+          );
+        }
+        final transfer = row as Transfer;
         return Card(
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
@@ -261,6 +406,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         scheme.surfaceContainerHighest,
         scheme.onSurfaceVariant,
       ),
+      TransferStatus.paused => (
+        context.l10n.phasePaused,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+      ),
       _ => (
         context.l10n.statusActive,
         scheme.primaryContainer,
@@ -317,6 +467,38 @@ Future<void> confirmCancel(
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.transferCancelled)));
   }
+}
+
+/// Re-queue received files for sending. The original download directory is
+/// the only place their absolute paths can be recovered from History.
+Future<void> _resend(
+  BuildContext context,
+  WidgetRef ref,
+  Transfer transfer,
+) async {
+  final root = Directory(transfer.saveDirectory!);
+  final entries = <SelectedEntry>[];
+  for (final file in transfer.files) {
+    if (file.isDirectory) continue;
+    final absolute = p.join(root.path, file.relativePath);
+    final saved = File(absolute);
+    if (!saved.existsSync()) continue;
+    entries.add(
+      SelectedEntry(
+        relativePath: file.relativePath,
+        absolutePath: absolute,
+        size: saved.lengthSync(),
+      ),
+    );
+  }
+  if (entries.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.resendFilesMissing)),
+    );
+    return;
+  }
+  ref.read(resendFilesProvider.notifier).queue(entries);
+  context.go('/send');
 }
 
 class TransferDetail extends StatelessWidget {
@@ -385,6 +567,15 @@ class TransferDetail extends StatelessWidget {
           if (transfer.status == TransferStatus.completed) ...[
             const SizedBox(height: 8),
             OpenTransferActions(transfer: transfer),
+            if (transfer.direction == TransferDirection.incoming &&
+                transfer.saveDirectory != null) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _resend(context, ref, transfer),
+                icon: const Icon(Icons.send_outlined),
+                label: Text(l10n.sendAgain),
+              ),
+            ],
           ],
           if (transfer.error != null) ...[
             const SizedBox(height: 16),

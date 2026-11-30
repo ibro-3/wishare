@@ -48,6 +48,9 @@ class DiscoveryService {
 
   Stream<List<Peer>> get peers => _controller.stream;
 
+  /// The LAN address advertised in QR codes, usable for browser share URLs.
+  String get localAddress => _localAddress;
+
   /// Discovery/transport errors worth showing in the UI. An empty string
   /// means the last problem cleared.
   Stream<String> get errors => _errors.stream;

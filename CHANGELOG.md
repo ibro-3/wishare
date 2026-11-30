@@ -1,7 +1,72 @@
 # Changelog
 
-## Unreleased
+## v0.6.0 — transfer controls and a larger UI
 
+- Accessibility: added 200% text-scaling coverage for Send, Receive, History
+  and Settings; date headings are suppressed under size sorting so they never
+  repeat out of order.
+- Notifications: pending offer notifications are cleared when the offer is
+  accepted, declined, auto-accepted or cancelled, when the app returns to the
+  foreground, and when the notification itself is tapped (which also opens the
+  Receive tab).
+- Auto-accept: an opt-in setting accepts incoming offers from already-paired
+  devices without an approval prompt. Off by default; still gated on a valid
+  pairing token and all offer validation.
+- Transfer controls: either side can now pause an active transfer. The sender
+  holds before the next chunk; the receiver holds its in-flight chunk request,
+  so no protocol round-trip or polling is needed. Paused transfers keep their
+  id and resume from the exact staged byte offset.
+- History polish: keyword/localized search, newest/oldest/largest sorting,
+  date-grouped rows, and "Send again" for completed incoming transfers (the
+  Send branch picks up queued files even while already mounted).
+- Localization: added French and German translations; the language picker is
+  now a menu so it fits compact windows with six options.
+- Navigation polish: Settings sections are deep-linkable (`?section=…`) with a
+  working two-pane rail, the tray menu opens pairing/settings directly, and
+  Ctrl/⌘+P opens pairing. The duplicate app-bar Settings button was removed.
+- Reliability: Settings search matches localized keywords and no longer shows
+  a false "no matches" state; dropped or picked duplicate files are ignored.
+
+- Secure handshake: pairing now uses SRP-6a PAKE via pointycastle so the PIN
+  never crosses the network. The issued token is bound to the session key with
+  an HMAC proof header; legacy clients that still POST the raw PIN keep working.
+  Pairing codes require a full 64-character fingerprint and pairing events carry
+  an explicit `fingerprintVerified` signal.
+- Browser sharing: the sender can host selected files on its HTTPS server behind
+  a time-limited, rate-limited code; a QR/link opens a LAN download page in any
+  browser. Added `BrowserShareDialog` and a "Share via browser" action.
+- Resilience: `WishareClient` retries idempotent status/chunk requests with
+  backoff, rebuilds TLS on failure, and tolerates transient accept-poll errors.
+  The Send UI shows reconnecting/resuming phases and a Retry action that reuses
+  the transfer id so the receiver resumes staged bytes (re-offers are now
+  idempotent for the original sender); PAKE keys persist with peers across
+  restarts.
+- Haptics: new opt-out `hapticsEnabled` setting and subtle feedback on navigation,
+  pairing decisions, transfer acceptance and completion.
+- Settings UI: contained search with section filtering, larger grouped section
+  containers using M3 region/shape roles (20dp outer / 12dp inner), emphasized
+  headings, and tertiary/primary container accents on identity and updates.
+- Discoverability: the Send empty device list now explains Wi-Fi requirements,
+  offers Scan again and a Connection help shortcut; the pairing screen can copy
+  its pairing link.
+- Localization: added Spanish (`app_es.arb`) as a third language. The Appearance
+  language picker now offers System / English / Español / العربية, and the
+  locale-resolution helper covers all three languages for tray and notification
+  strings. A Settings card now documents the keyboard shortcuts.
+- Accessibility: keyboard shortcuts are discoverable in a localized Settings
+  disclosure card (Send/Receive/History/Settings).
+- Responsive: Settings gains a two-pane layout with an extended navigation rail
+  at 840dp and up, the Receive tab shows pending offers and active transfers
+  side-by-side, the pairing screen places the QR code beside the PIN and
+  fingerprint details, and the manual-entry form pairs related fields into rows
+  on wide windows. Fixed History's two-pane decision to follow the parent's
+  allocated width via `LayoutBuilder` instead of the whole window, so the
+  navigation rail no longer squeezes the detail pane.
+- Deep linking: `usePathUrlStrategy()` removes the `#` from web URLs, and an
+  Android App Links intent filter handles verified HTTPS pairing links alongside
+  the existing `wishare://` scheme.
+- M3 Expressive: the Send drop zone and Pair FAB menu now use the bold
+  `largeIncreased` (20dp) corner step from the exact radius scale.
 - Localization: English and Arabic (RTL) UI strings now come from generated
   `AppLocalizations` ARB files. A **Language** control in Appearance persists the
   chosen locale, and the same locale drives desktop tray menu text and incoming

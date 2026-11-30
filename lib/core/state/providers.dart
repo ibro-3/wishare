@@ -13,6 +13,7 @@ import '../models/transfer.dart';
 import '../network/discovery.dart';
 import '../platform/notifications.dart';
 import '../network/protocol.dart';
+import '../network/transfer_coordinator.dart' show SelectedEntry;
 import '../network/wishare_client.dart';
 import '../network/wishare_server.dart';
 import '../storage/app_store.dart';
@@ -81,6 +82,7 @@ class PeersController extends AsyncNotifier<List<Peer>> {
                   existing.certificateFingerprint,
               pinnedCertificate: existing.pinnedCertificate,
               sessionToken: existing.sessionToken,
+              sessionKey: existing.sessionKey,
               pairingMethod: existing.pairingMethod,
               pairedAt: existing.pairedAt,
               trustLevel: existing.trustLevel,
@@ -273,6 +275,7 @@ class NetworkController extends AsyncNotifier<NetworkState> {
     final server = WishareServer(
       identity: identity,
       downloadDirectory: settings.downloadDirectory ?? '',
+      autoAcceptPaired: settings.autoAcceptPaired,
     );
     final discovery = DiscoveryService(
       identity: identity,
@@ -345,6 +348,12 @@ class NetworkController extends AsyncNotifier<NetworkState> {
       }),
       server.updates.listen((transfer) {
         ref.read(transfersProvider.notifier).upsert(transfer);
+        // An auto-accepted or progressing offer must not leave a stale
+        // "waiting for approval" notification on the notification shade.
+        if (transfer.direction == TransferDirection.incoming &&
+            transfer.status != TransferStatus.offered) {
+          unawaited(Notifications.cancelOffer(transfer.id));
+        }
       }),
       server.pairings.listen((event) {
         ref
@@ -368,6 +377,7 @@ class NetworkController extends AsyncNotifier<NetworkState> {
     final current = state.value;
     if (current == null) return;
     current.server.updateDownloadDirectory(settings.downloadDirectory ?? '');
+    current.server.setAutoAccept(settings.autoAcceptPaired);
     current.discovery.applySettings(
       discoveryEnabled: settings.discoveryEnabled,
       broadcastEnabled: settings.broadcastEnabled,
@@ -465,6 +475,7 @@ class NetworkController extends AsyncNotifier<NetworkState> {
               colorSeed: WishareTheme.seedArgb,
               certificateFingerprint: payload.fingerprint,
               sessionToken: client.token,
+              sessionKey: client.sessionKey,
               pairedAt: DateTime.now(),
               pairingMethod: PairingMethod.qr,
               trustLevel: TrustLevel.paired,
@@ -478,11 +489,20 @@ class NetworkController extends AsyncNotifier<NetworkState> {
   Future<void> acceptTransfer(String id, String saveDirectory) async {
     final state = await future;
     state.server.accept(id, saveDirectory);
+    await Notifications.cancelOffer(id);
   }
 
   Future<void> declineTransfer(String id) async {
     final state = await future;
     state.server.decline(id);
+    await Notifications.cancelOffer(id);
+  }
+
+  /// Pause/resume from the receiving UI. The receiver holds the sender's
+  /// in-flight chunk until resume; see [WishareServer.setPaused].
+  Future<void> pauseTransfer(String id, bool paused) async {
+    final state = await future;
+    state.server.setPaused(id, paused);
   }
 
   /// Cancel an active transfer in either direction.
@@ -490,6 +510,7 @@ class NetworkController extends AsyncNotifier<NetworkState> {
     if (transfer.direction == TransferDirection.incoming) {
       final state = await future;
       state.server.cancel(transfer.id);
+      await Notifications.cancelOffer(transfer.id);
       return;
     }
     final peers = ref.read(peersProvider).value ?? const <Peer>[];
@@ -539,4 +560,21 @@ class NetworkController extends AsyncNotifier<NetworkState> {
   }
 
   Future<String> _localAddress() => DiscoveryService.preferredLocalAddress();
+}
+
+/// Files queued by "Send again" in History. A provider (rather than a static
+/// handoff in initState) is required because StatefulShellRoute keeps the Send
+/// branch mounted while the user is in History.
+final resendFilesProvider =
+    NotifierProvider<ResendFilesController, List<SelectedEntry>>(
+      ResendFilesController.new,
+    );
+
+class ResendFilesController extends Notifier<List<SelectedEntry>> {
+  @override
+  List<SelectedEntry> build() => const <SelectedEntry>[];
+
+  void queue(Iterable<SelectedEntry> entries) => state = List.of(entries);
+
+  void clear() => state = const <SelectedEntry>[];
 }

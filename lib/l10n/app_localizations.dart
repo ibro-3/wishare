@@ -6,7 +6,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_ar.dart';
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
 
 // ignore_for_file: type=lint
 
@@ -95,7 +98,10 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
+    Locale('de'),
     Locale('en'),
+    Locale('es'),
+    Locale('fr'),
   ];
 
   /// 404 page title
@@ -313,6 +319,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connection help'**
   String get sectionConnectionHelp;
+
+  /// Settings section heading
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get sectionKeyboardShortcuts;
+
+  /// Intro text in the keyboard shortcuts card
+  ///
+  /// In en, this message translates to:
+  /// **'Use these shortcuts to move between sections:'**
+  String get shortcutsIntro;
+
+  /// Actionable guidance in the empty device list
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices must be on the same Wi-Fi. If discovery is blocked, use Pair to scan a code or enter an address manually.'**
+  String get noDevicesHint;
+
+  /// Link to connection troubleshooting in Settings
+  ///
+  /// In en, this message translates to:
+  /// **'Connection help'**
+  String get openConnectionHelp;
+
+  /// Placeholder for the settings search field
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get searchSettings;
+
+  /// Shown when settings search has no matches
+  ///
+  /// In en, this message translates to:
+  /// **'No matching settings'**
+  String get noSettingsFound;
+
+  /// No description provided for @searchKeywordsThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'name, device, fingerprint, identity, rename'**
+  String get searchKeywordsThisDevice;
+
+  /// No description provided for @searchKeywordsUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'update, version, download, release, github'**
+  String get searchKeywordsUpdates;
+
+  /// No description provided for @searchKeywordsAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'theme, language, colour, color, contrast, haptics, dark, light'**
+  String get searchKeywordsAppearance;
+
+  /// No description provided for @searchKeywordsSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'folder, download, discovery, broadcast, notification, minimized'**
+  String get searchKeywordsSharing;
+
+  /// No description provided for @searchKeywordsConnectionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'firewall, connection, help, wifi, network, port, troubleshooting'**
+  String get searchKeywordsConnectionHelp;
+
+  /// No description provided for @searchKeywordsKeyboardShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'keyboard, shortcut, ctrl, keys, meta'**
+  String get searchKeywordsKeyboardShortcuts;
+
+  /// Setting title for subtle vibration feedback
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic feedback'**
+  String get haptics;
+
+  /// Subtitle for haptic feedback setting
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle feedback on actions and transfers'**
+  String get hapticsSubtitle;
+
+  /// Send phase while retrying a dropped connection
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost — reconnecting…'**
+  String get reconnecting;
+
+  /// Send phase when continuing an interrupted transfer
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming from the last received byte'**
+  String get resuming;
+
+  /// Button to retry a failed transfer from its last offset
+  ///
+  /// In en, this message translates to:
+  /// **'Retry transfer'**
+  String get retryTransfer;
+
+  /// Send-screen action to share selected files with a browser on the LAN
+  ///
+  /// In en, this message translates to:
+  /// **'Share via browser'**
+  String get shareViaBrowser;
+
+  /// Title of the browser share dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Open this link on the other device'**
+  String get browserShareTitle;
+
+  /// Instructions in the browser share dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices must be on the same Wi-Fi. Your browser may warn about the self-signed certificate — compare the fingerprint shown on the receiving device before continuing.'**
+  String get browserShareHint;
+
+  /// Expiry note in the browser share dialog
+  ///
+  /// In en, this message translates to:
+  /// **'This link expires in 30 minutes.'**
+  String get browserShareExpiry;
+
+  /// Button to copy the share URL
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get copyLink;
+
+  /// Snackbar after copying the share URL
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied to clipboard'**
+  String get linkCopied;
+
+  /// A shortcut row: destination label and its key combination
+  ///
+  /// In en, this message translates to:
+  /// **'{label} — {keys}'**
+  String shortcutRow(String label, String keys);
 
   /// Editable device name setting
   ///
@@ -541,6 +691,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Let other devices find this one'**
   String get broadcastPresenceSubtitle;
+
+  /// No description provided for @autoAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-accept from paired devices'**
+  String get autoAccept;
+
+  /// No description provided for @autoAcceptSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the approval prompt for devices you already paired'**
+  String get autoAcceptSubtitle;
 
   /// Setting title for notifications
   ///
@@ -776,6 +938,24 @@ abstract class AppLocalizations {
   /// **'Transferring'**
   String get phaseTransferring;
 
+  /// No description provided for @phasePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get phasePaused;
+
+  /// No description provided for @pauseTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause transfer'**
+  String get pauseTransfer;
+
+  /// No description provided for @resumeTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume transfer'**
+  String get resumeTransfer;
+
   /// Receive phase while streaming data
   ///
   /// In en, this message translates to:
@@ -925,6 +1105,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select a transfer to see its details'**
   String get selectTransfer;
+
+  /// No description provided for @searchHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Search history'**
+  String get searchHistory;
+
+  /// No description provided for @noTransfersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching transfers'**
+  String get noTransfersFound;
+
+  /// No description provided for @sortHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort history'**
+  String get sortHistory;
+
+  /// No description provided for @sortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get sortNewest;
+
+  /// No description provided for @sortOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get sortOldest;
+
+  /// No description provided for @sortLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest first'**
+  String get sortLargest;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @sendAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get sendAgain;
+
+  /// No description provided for @resendFilesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Those files are no longer on this device'**
+  String get resendFilesMissing;
 
   /// Empty History message
   ///
@@ -1202,6 +1442,18 @@ abstract class AppLocalizations {
   /// **'New code'**
   String get newCode;
 
+  /// No description provided for @trayPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a device'**
+  String get trayPair;
+
+  /// No description provided for @traySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get traySettings;
+
   /// Desktop tray menu item
   ///
   /// In en, this message translates to:
@@ -1262,7 +1514,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['ar', 'en'].contains(locale.languageCode);
+      <String>['ar', 'de', 'en', 'es', 'fr'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -1273,8 +1525,14 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'ar':
       return AppLocalizationsAr();
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
   }
 
   throw FlutterError(

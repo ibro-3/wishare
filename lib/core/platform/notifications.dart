@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -13,6 +14,9 @@ abstract final class Notifications {
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
 
+  /// Set by main() so a tapped offer notification opens the Receive tab.
+  static void Function(String? payload)? onNotificationTap;
+
   static Future<void> initialize() async {
     if (_initialized) return;
     try {
@@ -20,6 +24,13 @@ abstract final class Notifications {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
+        onDidReceiveNotificationResponse: (response) {
+          // A tapped offer is no longer pending; clear it and open the tab.
+          if (response.id != null) {
+            unawaited(_plugin.cancel(id: response.id!));
+          }
+          onNotificationTap?.call(response.payload);
+        },
       );
       if (Platform.isAndroid) {
         const channel = AndroidNotificationChannel(
@@ -75,6 +86,27 @@ abstract final class Notifications {
       // Never let a notification failure interrupt discovery.
     }
   }
+
+  /// Clear the notification for one offer handled in the UI.
+  static Future<void> cancelOffer(String transferId) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.cancel(id: transferId.hashCode);
+    } on Object {
+      // A stale notification id must not block accepting a transfer.
+    }
+  }
+
+  /// Clear all still-pending offer notifications, e.g. when returning to the
+  /// foreground where the offers are visible on screen.
+  static Future<void> cancelAllOffers() async {
+    if (!_initialized) return;
+    try {
+      await _plugin.cancelAll();
+    } on Object {
+      // Notifications are optional.
+    }
+  }
 }
 
 /// Tracks app lifecycle so offers can be notified only when backgrounded.
@@ -86,5 +118,9 @@ class AppLifecycle extends WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     AppLifecycle.state.value = state;
+    if (state == AppLifecycleState.resumed) {
+      // The offers are visible again; their notifications are now redundant.
+      unawaited(Notifications.cancelAllOffers());
+    }
   }
 }

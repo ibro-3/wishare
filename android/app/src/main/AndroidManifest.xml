@@ -50,6 +50,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="wishare" android:host="pair" />
             </intent-filter>
+            <!-- Android App Links (verified HTTPS links) for wishare://pair -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="wishare.app" android:pathPrefix="/pair" />
+            </intent-filter>
         </activity>
         <!-- Open received files with a content URI; a bare file:// URI is
              blocked on Android 7+. Paths are declared in res/xml/file_paths.xml. -->
