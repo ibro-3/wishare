@@ -153,13 +153,15 @@ jobs:
           echo "WISHARE_STORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
           echo "WISHARE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
       - name: Build universal release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release
+          # Copy before the split build: Gradle can clean the output folder.
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "wishare-$VERSION-android.apk"
       - name: Build split APKs per ABI
         run: flutter build apk --release --split-per-abi
       - name: Rename APKs
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk \
-            "wishare-$VERSION-android.apk"
           for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
             abi=$(basename "$apk" | sed 's/^app-//; s/-release\.apk$//')
             cp "$apk" "wishare-$VERSION-android-$abi.apk"
