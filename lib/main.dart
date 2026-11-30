@@ -38,8 +38,10 @@ Future<void> main() async {
   }
   WidgetsBinding.instance.addObserver(AppLifecycle());
   Notifications.onNotificationTap = (payload) {
-    if (payload != null && payload.startsWith('/')) {
-      appRouter.go(payload);
+    final path = Uri.tryParse(payload ?? '')?.path;
+    if (path != null && path.startsWith('/')) {
+      // Ignore the transfer id query: a plain tap just opens the Receive tab.
+      appRouter.go(path);
     }
   };
   await Notifications.initialize();

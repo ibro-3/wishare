@@ -14,8 +14,26 @@ abstract final class Notifications {
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
 
+  /// Action identifiers sent back by Android notification buttons.
+  static const String acceptAction = 'accept';
+  static const String declineAction = 'decline';
+
   /// Set by main() so a tapped offer notification opens the Receive tab.
   static void Function(String? payload)? onNotificationTap;
+
+  /// Set by WishareApp so Accept/Decline notification buttons can reach the
+  /// network controller without a BuildContext on the isolate callback.
+  static void Function(String transferId, String action)? onOfferAction;
+
+  /// The offer id travels in the payload so a notification action can address
+  /// the exact transfer, while a plain tap still opens the Receive tab.
+  static String offerPayload(String transferId) => '/receive?id=$transferId';
+
+  static String? transferIdFromPayload(String? payload) {
+    if (payload == null) return null;
+    final id = Uri.tryParse(payload)?.queryParameters['id'];
+    return (id == null || id.isEmpty) ? null : id;
+  }
 
   static Future<void> initialize() async {
     if (_initialized) return;
@@ -25,9 +43,17 @@ abstract final class Notifications {
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
         onDidReceiveNotificationResponse: (response) {
-          // A tapped offer is no longer pending; clear it and open the tab.
+          // A handled offer is no longer pending; clear its notification.
           if (response.id != null) {
             unawaited(_plugin.cancel(id: response.id!));
+          }
+          final action = response.actionId;
+          if (action == acceptAction || action == declineAction) {
+            final transferId = transferIdFromPayload(response.payload);
+            if (transferId != null) {
+              onOfferAction?.call(transferId, action!);
+            }
+            return;
           }
           onNotificationTap?.call(response.payload);
         },
@@ -78,9 +104,13 @@ abstract final class Notifications {
             channelDescription: currentL10n.notificationChannelDescription,
             importance: Importance.high,
             priority: Priority.high,
+            actions: [
+              AndroidNotificationAction(acceptAction, currentL10n.accept),
+              AndroidNotificationAction(declineAction, currentL10n.decline),
+            ],
           ),
         ),
-        payload: '/receive',
+        payload: offerPayload(transferId ?? ''),
       );
     } on Object {
       // Never let a notification failure interrupt discovery.

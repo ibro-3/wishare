@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Android offer notifications now have Accept and Decline actions that call the
+  same network paths as the in-app buttons. The notification payload carries the
+  transfer id, so the action targets the exact offer.
+
 ## v0.6.0 — transfer controls and a larger UI
 
 - Accessibility: added 200% text-scaling coverage for Send, Receive, History

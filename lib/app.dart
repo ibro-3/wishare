@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/models/pair_request.dart';
 import 'core/platform/haptics.dart';
+import 'core/platform/notifications.dart';
 import 'l10n/app_localizations.dart';
 import 'core/models/settings.dart';
 import 'core/models/transfer.dart';
@@ -164,6 +165,18 @@ class WishareApp extends ConsumerWidget {
         : localeFromCode(settings.locale!);
     setAppLocale(locale);
     WiHaptics.configure(settings.hapticsEnabled);
+    // Android notification actions run outside the widget tree; route them
+    // through Riverpod so Accept/Decline behave exactly like the in-app ones.
+    Notifications.onOfferAction = (transferId, action) async {
+      if (action == Notifications.acceptAction) {
+        final current = ref.read(settingsProvider).value;
+        await ref
+            .read(networkProvider.notifier)
+            .acceptTransfer(transferId, current?.downloadDirectory ?? '');
+      } else if (action == Notifications.declineAction) {
+        await ref.read(networkProvider.notifier).declineTransfer(transferId);
+      }
+    };
     // Read the platform setting from the view: MaterialApp inserts MediaQuery
     // below itself, so maybeDisableAnimationsOf(context) is always null here.
     final reduceMotion = MediaQueryData.fromView(View.of(context))
