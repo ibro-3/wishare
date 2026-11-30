@@ -123,6 +123,7 @@ jobs:
   android:
     name: Android APKs
     needs: [version, verify]
+    runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
       WISHARE_KEY_ALIAS: wishare
