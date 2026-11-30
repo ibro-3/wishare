@@ -145,7 +145,10 @@ jobs:
           # Throwaway CI credentials are generated per run; nothing sensitive
           # is committed to the workflow file.
           STORE_PASS=$(openssl rand -hex 16)
-          KEY_PASS=$(openssl rand -hex 16)
+          # keytool defaults to PKCS12 on Java 17, which ignores -keypass and
+          # protects the key with the store password. Use one password for both
+          # so Gradle's keyPassword always matches the generated keystore.
+          KEY_PASS="$STORE_PASS"
           keytool -genkeypair -keystore wishare-ci.jks \
             -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
             -alias wishare -keyalg RSA -keysize 2048 -validity 10000 \
