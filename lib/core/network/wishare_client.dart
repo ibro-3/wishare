@@ -122,9 +122,7 @@ class WishareClient {
       if (attempt >= _maxRetries) break;
       onReconnect?.call();
       _reconnect();
-      await Future<void>.delayed(
-        Duration(milliseconds: 250 * (1 << attempt)),
-      );
+      await Future<void>.delayed(Duration(milliseconds: 250 * (1 << attempt)));
     }
     throw lastError!;
   }
@@ -215,7 +213,11 @@ class WishareClient {
     final challenge = await _jsonRequest('GET', '/pair-challenge');
     final client = WiPake.newClient();
     final salt = WiPake.decodeHex(challenge['salt'] as String? ?? '');
-    final A = client.generateClientCredentials(salt, WiPake.identity, utf8.encode(pin));
+    final A = client.generateClientCredentials(
+      salt,
+      WiPake.identity,
+      utf8.encode(pin),
+    );
     final B = WiPake.parsePublic(challenge['B'] as String? ?? '');
     client.calculateSecret(B);
     final m1 = client.calculateClientEvidenceMessage();
@@ -352,7 +354,8 @@ class WishareClient {
         bool declined,
         bool paused,
         String? status,
-      }) state;
+      })
+      state;
       try {
         state = await status(transferId);
       } on TransferDeclinedException {

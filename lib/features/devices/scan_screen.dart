@@ -253,7 +253,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(context.l10n.enterPairingDetails, style: text.headlineSmall),
+                Text(
+                  context.l10n.enterPairingDetails,
+                  style: text.headlineSmall,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   _cameraSupported

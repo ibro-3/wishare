@@ -133,7 +133,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Keeps the rail selection in sync with manual scrolling.
   void _syncRailSelection() {
-    if (!mounted || _sectionKeys == null || _programmaticSection != null) return;
+    if (!mounted || _sectionKeys == null || _programmaticSection != null) {
+      return;
+    }
     var best = 0;
     for (var i = 0; i < _sectionKeys!.length; i++) {
       final box =
@@ -164,8 +166,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Deep links such as /settings?section=device scroll straight to a
     // section. Checked on each build so a new link opened while Settings is
     // already visible still navigates.
-    final requestedSection =
-        GoRouter.maybeOf(context)?.state.uri.queryParameters['section'];
+    final requestedSection = GoRouter.maybeOf(context)
+        ?.state
+        .uri
+        .queryParameters['section'];
     if (requestedSection != _handledSection) {
       _handledSection = requestedSection;
       final index = requestedSection == null
@@ -431,7 +435,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: TextField(
         controller: _searchController,
-        onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+        onChanged: (value) =>
+            setState(() => _query = value.trim().toLowerCase()),
         decoration: InputDecoration(
           hintText: context.l10n.searchSettings,
           prefixIcon: const Icon(Icons.search),
@@ -457,9 +462,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     bool matches(String title, List<String> keywords) {
       if (_query.isEmpty) return true;
-      return [title, ...keywords].any(
-        (value) => value.toLowerCase().contains(_query),
-      );
+      return [
+        title,
+        ...keywords,
+      ].any((value) => value.toLowerCase().contains(_query));
     }
 
     // From M3: an outer section container at 20dp (largeIncreased) with 8dp
@@ -480,10 +486,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Material(
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(WiRadius.largeIncreased),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: child,
-            ),
+            child: Padding(padding: const EdgeInsets.all(8), child: child),
           ),
         ],
       );
@@ -539,213 +542,210 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
           ),
-          sectionBlock(
-            context.l10n.sectionUpdates,
-            updatesCard(),
-          ),
+          sectionBlock(context.l10n.sectionUpdates, updatesCard()),
           sectionBlock(
             context.l10n.sectionAppearance,
             Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(context.l10n.theme, style: text.titleSmall),
-                  const SizedBox(height: 8),
-                  SegmentedButton<ThemeMode>(
-                    segments: [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text(context.l10n.themeSystem),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text(context.l10n.themeLight),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text(context.l10n.themeDark),
-                      ),
-                    ],
-                    selected: {settings.themeMode},
-                    onSelectionChanged: (value) {
-                      if (value.isNotEmpty) {
-                        update((s) => s.copyWith(themeMode: value.first));
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  Text(context.l10n.language, style: text.titleSmall),
-                  const SizedBox(height: 8),
-                  // From M3: a menu (not a segmented button) holds more than
-                  // four options without overflowing compact windows.
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(
-                          WiRadius.extraSmall,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                      ),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: settings.locale ?? 'system',
-                        isExpanded: true,
-                        items: [
-                          DropdownMenuItem(
-                            value: 'system',
-                            child: Text(context.l10n.languageSystem),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'en',
-                            child: Text('English'),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'de',
-                            child: Text('Deutsch'),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'es',
-                            child: Text('Español'),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'fr',
-                            child: Text('Français'),
-                          ),
-                          const DropdownMenuItem(
-                            value: 'ar',
-                            child: Text('العربية'),
-                          ),
-                        ],
-                        onChanged: (selected) {
-                          if (selected == null) return;
-                          update(
-                            (s) => s.copyWith(
-                              locale: selected == 'system' ? null : selected,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  SwitchListTile(
-                    title: Text(context.l10n.dynamicColor),
-                    subtitle: Text(context.l10n.dynamicColorSubtitle),
-                    value: settings.dynamicColor,
-                    onChanged: (value) =>
-                        update((s) => s.copyWith(dynamicColor: value)),
-                  ),
-                  SwitchListTile(
-                    title: Text(context.l10n.haptics),
-                    subtitle: Text(context.l10n.hapticsSubtitle),
-                    value: settings.hapticsEnabled,
-                    onChanged: (value) =>
-                        update((s) => s.copyWith(hapticsEnabled: value)),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(context.l10n.contrast, style: text.titleSmall),
-                  const SizedBox(height: 8),
-                  SegmentedButton<WiContrast>(
-                    segments: [
-                      for (final level in WiContrast.values)
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(context.l10n.theme, style: text.titleSmall),
+                    const SizedBox(height: 8),
+                    SegmentedButton<ThemeMode>(
+                      segments: [
                         ButtonSegment(
-                          value: level,
-                          label: Text(switch (level) {
-                            WiContrast.standard =>
-                              context.l10n.contrastStandard,
-                            WiContrast.medium => context.l10n.contrastMedium,
-                            WiContrast.high => context.l10n.contrastHigh,
-                          }),
+                          value: ThemeMode.system,
+                          label: Text(context.l10n.themeSystem),
                         ),
-                    ],
-                    selected: {settings.contrast},
-                    onSelectionChanged: (value) {
-                      if (value.isNotEmpty) {
-                        update((s) => s.copyWith(contrast: value.first));
-                      }
-                    },
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text(context.l10n.themeLight),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text(context.l10n.themeDark),
+                        ),
+                      ],
+                      selected: {settings.themeMode},
+                      onSelectionChanged: (value) {
+                        if (value.isNotEmpty) {
+                          update((s) => s.copyWith(themeMode: value.first));
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    Text(context.l10n.language, style: text.titleSmall),
+                    const SizedBox(height: 8),
+                    // From M3: a menu (not a segmented button) holds more than
+                    // four options without overflowing compact windows.
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            WiRadius.extraSmall,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: settings.locale ?? 'system',
+                          isExpanded: true,
+                          items: [
+                            DropdownMenuItem(
+                              value: 'system',
+                              child: Text(context.l10n.languageSystem),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'en',
+                              child: Text('English'),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'de',
+                              child: Text('Deutsch'),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'es',
+                              child: Text('Español'),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'fr',
+                              child: Text('Français'),
+                            ),
+                            const DropdownMenuItem(
+                              value: 'ar',
+                              child: Text('العربية'),
+                            ),
+                          ],
+                          onChanged: (selected) {
+                            if (selected == null) return;
+                            update(
+                              (s) => s.copyWith(
+                                locale: selected == 'system' ? null : selected,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SwitchListTile(
+                      title: Text(context.l10n.dynamicColor),
+                      subtitle: Text(context.l10n.dynamicColorSubtitle),
+                      value: settings.dynamicColor,
+                      onChanged: (value) =>
+                          update((s) => s.copyWith(dynamicColor: value)),
+                    ),
+                    SwitchListTile(
+                      title: Text(context.l10n.haptics),
+                      subtitle: Text(context.l10n.hapticsSubtitle),
+                      value: settings.hapticsEnabled,
+                      onChanged: (value) =>
+                          update((s) => s.copyWith(hapticsEnabled: value)),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(context.l10n.contrast, style: text.titleSmall),
+                    const SizedBox(height: 8),
+                    SegmentedButton<WiContrast>(
+                      segments: [
+                        for (final level in WiContrast.values)
+                          ButtonSegment(
+                            value: level,
+                            label: Text(switch (level) {
+                              WiContrast.standard =>
+                                context.l10n.contrastStandard,
+                              WiContrast.medium => context.l10n.contrastMedium,
+                              WiContrast.high => context.l10n.contrastHigh,
+                            }),
+                          ),
+                      ],
+                      selected: {settings.contrast},
+                      onSelectionChanged: (value) {
+                        if (value.isNotEmpty) {
+                          update((s) => s.copyWith(contrast: value.first));
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          sectionBlock(
+            context.l10n.sectionSharing,
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.folder_outlined),
+                    title: Text(context.l10n.downloadFolder),
+                    subtitle: Text(
+                      settings.downloadDirectory ?? context.l10n.notSet,
+                    ),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        final uri = await FilePicker.pickDirectory();
+                        final path = uri != null && uri.scheme == 'file'
+                            ? uri.toFilePath()
+                            : null;
+                        if (path != null) {
+                          await update(
+                            (s) => s.copyWith(downloadDirectory: path),
+                          );
+                        }
+                      },
+                      child: Text(context.l10n.change),
+                    ),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.l10n.deviceDiscovery),
+                    subtitle: Text(context.l10n.deviceDiscoverySubtitle),
+                    value: settings.discoveryEnabled,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(discoveryEnabled: value)),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.l10n.broadcastPresence),
+                    subtitle: Text(context.l10n.broadcastPresenceSubtitle),
+                    value: settings.broadcastEnabled,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(broadcastEnabled: value)),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.l10n.autoAccept),
+                    subtitle: Text(context.l10n.autoAcceptSubtitle),
+                    value: settings.autoAcceptPaired,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(autoAcceptPaired: value)),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.l10n.notifications),
+                    value: settings.notificationsEnabled,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(notificationsEnabled: value)),
+                  ),
+                  SwitchListTile(
+                    title: Text(context.l10n.startMinimized),
+                    value: settings.startMinimized,
+                    onChanged: (value) =>
+                        update((s) => s.copyWith(startMinimized: value)),
                   ),
                 ],
               ),
             ),
           ),
-          ),
-          sectionBlock(
-            context.l10n.sectionSharing,
-            Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(context.l10n.downloadFolder),
-                  subtitle: Text(
-                    settings.downloadDirectory ?? context.l10n.notSet,
-                  ),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      final uri = await FilePicker.pickDirectory();
-                      final path = uri != null && uri.scheme == 'file'
-                          ? uri.toFilePath()
-                          : null;
-                      if (path != null) {
-                        await update(
-                          (s) => s.copyWith(downloadDirectory: path),
-                        );
-                      }
-                    },
-                    child: Text(context.l10n.change),
-                  ),
-                ),
-                SwitchListTile(
-                  title: Text(context.l10n.deviceDiscovery),
-                  subtitle: Text(context.l10n.deviceDiscoverySubtitle),
-                  value: settings.discoveryEnabled,
-                  onChanged: (value) =>
-                      update((s) => s.copyWith(discoveryEnabled: value)),
-                ),
-                SwitchListTile(
-                  title: Text(context.l10n.broadcastPresence),
-                  subtitle: Text(context.l10n.broadcastPresenceSubtitle),
-                  value: settings.broadcastEnabled,
-                  onChanged: (value) =>
-                      update((s) => s.copyWith(broadcastEnabled: value)),
-                ),
-                SwitchListTile(
-                  title: Text(context.l10n.autoAccept),
-                  subtitle: Text(context.l10n.autoAcceptSubtitle),
-                  value: settings.autoAcceptPaired,
-                  onChanged: (value) =>
-                      update((s) => s.copyWith(autoAcceptPaired: value)),
-                ),
-                SwitchListTile(
-                  title: Text(context.l10n.notifications),
-                  value: settings.notificationsEnabled,
-                  onChanged: (value) =>
-                      update((s) => s.copyWith(notificationsEnabled: value)),
-                ),
-                SwitchListTile(
-                  title: Text(context.l10n.startMinimized),
-                  value: settings.startMinimized,
-                  onChanged: (value) =>
-                      update((s) => s.copyWith(startMinimized: value)),
-                ),
-              ],
-            ),
-          ),
-          ),
           sectionBlock(
             context.l10n.sectionConnectionHelp,
             _ConnectionHelpCard(
-          // `ExpansionTile` from material_ui 1.11.1 writes a PageStorage value
-          // that Flutter 3.50's Expansible reads as a bool, which crashes once
-          // this section scrolls into view. A plain disclosure avoids it.
-            advice: _connectionAdvice(context),
-            text: text,
+              // `ExpansionTile` from material_ui 1.11.1 writes a PageStorage value
+              // that Flutter 3.50's Expansible reads as a bool, which crashes once
+              // this section scrolls into view. A plain disclosure avoids it.
+              advice: _connectionAdvice(context),
+              text: text,
             ),
           ),
           sectionBlock(
@@ -787,11 +787,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     extended: true,
                     backgroundColor: scheme.surfaceContainer,
                     indicatorColor: scheme.secondaryContainer,
-                    selectedIconTheme: IconThemeData(color: scheme.onSecondaryContainer),
-                    unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-                    selectedLabelTextStyle: context.emphasizedText.labelMedium?.copyWith(
-                      color: scheme.secondary,
+                    selectedIconTheme: IconThemeData(
+                      color: scheme.onSecondaryContainer,
                     ),
+                    unselectedIconTheme: IconThemeData(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    selectedLabelTextStyle: context.emphasizedText.labelMedium
+                        ?.copyWith(color: scheme.secondary),
                     unselectedLabelTextStyle: text.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

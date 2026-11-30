@@ -94,7 +94,12 @@ void main() {
       Map<String, String> headers = const {},
     }) async {
       final request = await makeClient().postUrl(
-        Uri(scheme: WiProtocol.scheme, host: '127.0.0.1', port: port, path: path),
+        Uri(
+          scheme: WiProtocol.scheme,
+          host: '127.0.0.1',
+          port: port,
+          path: path,
+        ),
       );
       for (final entry in headers.entries) {
         request.headers.set(entry.key, entry.value);
@@ -116,7 +121,12 @@ void main() {
       Map<String, String> headers = const {},
     }) async {
       final request = await makeClient().getUrl(
-        Uri(scheme: WiProtocol.scheme, host: '127.0.0.1', port: port, path: path),
+        Uri(
+          scheme: WiProtocol.scheme,
+          host: '127.0.0.1',
+          port: port,
+          path: path,
+        ),
       );
       for (final entry in headers.entries) {
         request.headers.set(entry.key, entry.value);
@@ -212,12 +222,15 @@ void main() {
       expect(result.status, 403);
     });
 
-    test('/info advertises PAKE capability only while a PIN is active', () async {
-      final before = await get('/info');
-      expect(before.body['pake'], isFalse);
-      server.generatePin();
-      final after = await get('/info');
-      expect(after.body['pake'], isTrue);
-    });
+    test(
+      '/info advertises PAKE capability only while a PIN is active',
+      () async {
+        final before = await get('/info');
+        expect(before.body['pake'], isFalse);
+        server.generatePin();
+        final after = await get('/info');
+        expect(after.body['pake'], isTrue);
+      },
+    );
   });
 }

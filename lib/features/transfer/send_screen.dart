@@ -306,7 +306,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                                   TextButton.icon(
                                     onPressed: () => context.pushNamed(
                                       'settings',
-                                      queryParameters: {'section': 'connection'},
+                                      queryParameters: {
+                                        'section': 'connection',
+                                      },
                                     ),
                                     icon: const Icon(Icons.help_outline),
                                     label: Text(
@@ -514,15 +516,17 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     });
     final transfer = _activeTransfer;
     if (transfer != null) {
-      await ref.read(transfersProvider.notifier).upsert(
-        transfer.copyWith(
-          status: wasPaused
-              ? TransferStatus.transferring
-              : TransferStatus.paused,
-          transferredBytes: _transferred,
-          speedBytesPerSecond: wasPaused ? _speed : 0,
-        ),
-      );
+      await ref
+          .read(transfersProvider.notifier)
+          .upsert(
+            transfer.copyWith(
+              status: wasPaused
+                  ? TransferStatus.transferring
+                  : TransferStatus.paused,
+              transferredBytes: _transferred,
+              speedBytesPerSecond: wasPaused ? _speed : 0,
+            ),
+          );
     }
   }
 
@@ -556,15 +560,14 @@ class _SendScreenState extends ConsumerState<SendScreen> {
           ? await DiscoveryService.preferredLocalAddress()
           : state.discovery.localAddress;
       final share = state.server.createShare(files);
-      final url = '${WiProtocol.scheme}://$address:${state.server.port}'
+      final url =
+          '${WiProtocol.scheme}://$address:${state.server.port}'
           '/share/${share.id}?code=${share.code}';
       if (!mounted) return;
       showDialog<void>(
         context: context,
-        builder: (_) => BrowserShareDialog(
-          url: url,
-          fingerprint: identity.fingerprint,
-        ),
+        builder: (_) =>
+            BrowserShareDialog(url: url, fingerprint: identity.fingerprint),
       );
     } on Object catch (error) {
       if (!mounted) return;

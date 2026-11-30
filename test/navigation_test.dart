@@ -60,7 +60,9 @@ void main() {
     expect(find.text('Receive'), findsWidgets);
   });
 
-  testWidgets('a settings deep link selects the requested section', (tester) async {
+  testWidgets('a settings deep link selects the requested section', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -371,7 +373,9 @@ void main() {
     expect(style.fontSize, 16);
   });
 
-  testWidgets('keyboard shortcuts switch top-level destinations', (tester) async {
+  testWidgets('keyboard shortcuts switch top-level destinations', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

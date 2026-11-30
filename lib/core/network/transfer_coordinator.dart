@@ -146,6 +146,7 @@ class TransferCoordinator {
     required List<SelectedEntry> entries,
     required void Function(int transferredBytes, double speed) onProgress,
     void Function(int offset)? onResume,
+
     /// A paused transfer waits before the next chunk. The receiver sees only
     /// a slow sender, so no protocol change is required.
     Future<void> Function()? waitBeforeChunk,

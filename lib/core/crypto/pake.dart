@@ -42,8 +42,15 @@ abstract final class WiPake {
     final salt = Uint8List.fromList(
       List<int>.generate(16, (_) => Random.secure().nextInt(256)),
     );
-    final generator = SRP6VerifierGenerator(group: group, digest: SHA256Digest());
-    final verifier = generator.generateVerifier(salt, identity, utf8.encode(pin));
+    final generator = SRP6VerifierGenerator(
+      group: group,
+      digest: SHA256Digest(),
+    );
+    final verifier = generator.generateVerifier(
+      salt,
+      identity,
+      utf8.encode(pin),
+    );
     return (salt: salt, verifier: verifier);
   }
 
@@ -56,11 +63,8 @@ abstract final class WiPake {
   );
 
   /// A fresh, stateful client for one pairing attempt.
-  static SRP6Client newClient() => SRP6Client(
-    group: group,
-    digest: SHA256Digest(),
-    random: _random(),
-  );
+  static SRP6Client newClient() =>
+      SRP6Client(group: group, digest: SHA256Digest(), random: _random());
 
   /// Hex encoding for SRP public values (2048-bit N -> 512 hex characters).
   static String encodePublic(BigInt value) =>
@@ -79,9 +83,8 @@ abstract final class WiPake {
       Uint8List.fromList(sha256.convert(_bigIntBytes(key)).bytes);
 
   /// HMAC proof binding a session token to the PAKE-derived key.
-  static String encodeHex(List<int> bytes) => bytes
-      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join();
+  static String encodeHex(List<int> bytes) =>
+      bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
 
   static Uint8List decodeHex(String value) {
     if (value.length.isOdd || RegExp(r'[^0-9A-Fa-f]').hasMatch(value)) {
@@ -94,9 +97,8 @@ abstract final class WiPake {
     return bytes;
   }
 
-  static String proof(List<int> key, String token) => encodeHex(
-    Hmac(sha256, key).convert(utf8.encode(token)).bytes,
-  );
+  static String proof(List<int> key, String token) =>
+      encodeHex(Hmac(sha256, key).convert(utf8.encode(token)).bytes);
 
   /// Constant-time comparison so a wrong proof leaks no prefix information.
   static bool proofMatches(String expected, String actual) {

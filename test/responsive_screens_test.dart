@@ -88,8 +88,13 @@ Future<void> _pumpAt(WidgetTester tester, Widget child, Size size) async {
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [settingsProvider.overrideWith(() => _FixedSettingsController())],
-      child: MaterialApp(theme: _theme(), home: Scaffold(body: child)),
+      overrides: [
+        settingsProvider.overrideWith(() => _FixedSettingsController()),
+      ],
+      child: MaterialApp(
+        theme: _theme(),
+        home: Scaffold(body: child),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -107,11 +112,26 @@ void main() {
     // Scope rail destination labels to the NavigationRail itself (headings
     // with the same text also appear in the detail pane).
     final rail = find.byType(NavigationRail);
-    expect(find.descendant(of: rail, matching: find.text('This device')), findsOneWidget);
-    expect(find.descendant(of: rail, matching: find.text('Updates')), findsOneWidget);
-    expect(find.descendant(of: rail, matching: find.text('Appearance')), findsOneWidget);
-    expect(find.descendant(of: rail, matching: find.text('Sharing')), findsOneWidget);
-    expect(find.descendant(of: rail, matching: find.text('Connection help')), findsOneWidget);
+    expect(
+      find.descendant(of: rail, matching: find.text('This device')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rail, matching: find.text('Updates')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rail, matching: find.text('Appearance')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rail, matching: find.text('Sharing')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: rail, matching: find.text('Connection help')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -139,7 +159,10 @@ void main() {
           settingsProvider.overrideWith(() => _FixedSettingsController()),
           transfersProvider.overrideWith(() => _Transfers(transfers)),
         ],
-        child: MaterialApp(theme: _theme(), home: const Scaffold(body: ReceiveScreen())),
+        child: MaterialApp(
+          theme: _theme(),
+          home: const Scaffold(body: ReceiveScreen()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -196,7 +219,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings exposes discoverable keyboard shortcuts', (tester) async {
+  testWidgets('settings exposes discoverable keyboard shortcuts', (
+    tester,
+  ) async {
     // Tall viewport so the whole settings list is built and the card is
     // reachable without scrolling (ListView builds children lazily).
     await _pumpAt(tester, const SettingsScreen(), const Size(400, 3000));
@@ -249,7 +274,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [settingsProvider.overrideWith(() => _FixedSettingsController())],
+        overrides: [
+          settingsProvider.overrideWith(() => _FixedSettingsController()),
+        ],
         child: MaterialApp(
           theme: _theme(),
           home: const Scaffold(body: ScanScreen(manual: true)),

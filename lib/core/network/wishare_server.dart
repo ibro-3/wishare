@@ -87,11 +87,8 @@ class PendingTransfer {
 
 /// A LAN-only browser download session created by the sender.
 class BrowserShare {
-  BrowserShare({
-    required this.id,
-    required this.code,
-    required this.files,
-  }) : createdAt = DateTime.now();
+  BrowserShare({required this.id, required this.code, required this.files})
+    : createdAt = DateTime.now();
 
   final String id;
   final String code;
@@ -148,7 +145,8 @@ class WishareServer {
   BigInt? _pakeVerifier;
 
   /// One stateful SRP server per challenge (single use, short-lived).
-  final Map<String, ({SRP6Server server, DateTime createdAt})> _pakeServers = {};
+  final Map<String, ({SRP6Server server, DateTime createdAt})> _pakeServers =
+      {};
 
   final Map<String, PendingTransfer> _pending = {};
   final Map<String, PendingTransfer> _ended = {};
@@ -222,7 +220,9 @@ class WishareServer {
     _shares.removeWhere((_, share) => share.createdAt.isBefore(cutoff));
     while (_shares.length >= _maxShares) {
       final oldest = _shares.entries
-          .reduce((a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b)
+          .reduce(
+            (a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b,
+          )
           .key;
       _shares.remove(oldest);
     }
@@ -474,7 +474,9 @@ class WishareServer {
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
 
-  static String formatShareSize(({String relativePath, String absolutePath}) file) {
+  static String formatShareSize(
+    ({String relativePath, String absolutePath}) file,
+  ) {
     final source = File(file.absolutePath);
     final length = source.existsSync() ? source.lengthSync() : 0;
     if (length < 1024) return '$length B';
@@ -577,7 +579,9 @@ class WishareServer {
     _pakeServers.removeWhere((_, value) => value.createdAt.isBefore(cutoff));
     while (_pakeServers.length >= 8) {
       final oldest = _pakeServers.entries
-          .reduce((a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b)
+          .reduce(
+            (a, b) => a.value.createdAt.isBefore(b.value.createdAt) ? a : b,
+          )
           .key;
       _pakeServers.remove(oldest);
     }

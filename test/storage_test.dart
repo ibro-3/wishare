@@ -26,13 +26,18 @@ void main() {
     final restored = AppSettings.fromJson(updated.toJson(), '/tmp/wishare');
     expect(restored.hapticsEnabled, isFalse);
 
-    final legacy = AppSettings.fromJson({'themeMode': 'system'}, '/tmp/wishare');
+    final legacy = AppSettings.fromJson({
+      'themeMode': 'system',
+    }, '/tmp/wishare');
     expect(legacy.hapticsEnabled, isTrue);
     expect(legacy.autoAcceptPaired, isFalse);
 
     final autoAccept = defaults.copyWith(autoAcceptPaired: true);
     expect(
-      AppSettings.fromJson(autoAccept.toJson(), '/tmp/wishare').autoAcceptPaired,
+      AppSettings.fromJson(
+        autoAccept.toJson(),
+        '/tmp/wishare',
+      ).autoAcceptPaired,
       isTrue,
     );
   });

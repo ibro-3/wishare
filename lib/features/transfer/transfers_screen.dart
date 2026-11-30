@@ -58,26 +58,29 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final all = ref.watch(transfersProvider).value ?? const <Transfer>[];
-    final transfers = all.where((transfer) {
-      final directionMatches = switch (_filter) {
-        _HistoryFilter.all => true,
-        _HistoryFilter.sent => transfer.direction == TransferDirection.outgoing,
-        _HistoryFilter.received =>
-          transfer.direction == TransferDirection.incoming,
-      };
-      if (!directionMatches || _query.isEmpty) return directionMatches;
-      // Match the peer and the file names, so searching a filename finds the
-      // transfer that carried it.
-      return transfer.peerName.toLowerCase().contains(_query) ||
-          transfer.files.any(
-            (file) => file.relativePath.toLowerCase().contains(_query),
-          );
-    }).toList()
-      ..sort(switch (_sort) {
-        _HistorySort.newest => (a, b) => b.createdAt.compareTo(a.createdAt),
-        _HistorySort.oldest => (a, b) => a.createdAt.compareTo(b.createdAt),
-        _HistorySort.largest => (a, b) => b.totalBytes.compareTo(a.totalBytes),
-      });
+    final transfers =
+        all.where((transfer) {
+          final directionMatches = switch (_filter) {
+            _HistoryFilter.all => true,
+            _HistoryFilter.sent =>
+              transfer.direction == TransferDirection.outgoing,
+            _HistoryFilter.received =>
+              transfer.direction == TransferDirection.incoming,
+          };
+          if (!directionMatches || _query.isEmpty) return directionMatches;
+          // Match the peer and the file names, so searching a filename finds the
+          // transfer that carried it.
+          return transfer.peerName.toLowerCase().contains(_query) ||
+              transfer.files.any(
+                (file) => file.relativePath.toLowerCase().contains(_query),
+              );
+        }).toList()..sort(switch (_sort) {
+          _HistorySort.newest => (a, b) => b.createdAt.compareTo(a.createdAt),
+          _HistorySort.oldest => (a, b) => a.createdAt.compareTo(b.createdAt),
+          _HistorySort.largest => (a, b) => b.totalBytes.compareTo(
+            a.totalBytes,
+          ),
+        });
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -216,7 +219,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
 
-    final emptyMessage = _query.isEmpty ? _emptyMessage : context.l10n.noTransfersFound;
+    final emptyMessage = _query.isEmpty
+        ? _emptyMessage
+        : context.l10n.noTransfersFound;
 
     // Hosted inside the app shell, which supplies the app bar and safe area.
     return Column(
@@ -492,9 +497,8 @@ Future<void> _resend(
     );
   }
   if (entries.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.resendFilesMissing)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.resendFilesMissing)));
     return;
   }
   ref.read(resendFilesProvider.notifier).queue(entries);

@@ -190,10 +190,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        child: _host(
-          const SendScreen(),
-          locale: const Locale('es'),
-        ),
+        child: _host(const SendScreen(), locale: const Locale('es')),
       ),
     );
     await tester.pumpAndSettle();

@@ -112,13 +112,13 @@ class ReceiveScreen extends ConsumerWidget {
                                 ref
                                     .read(networkProvider.notifier)
                                     .acceptTransfer(
-                                    transfer.id,
-                                    ref
-                                            .read(settingsProvider)
-                                            .value
-                                            ?.downloadDirectory ??
-                                        '',
-                                  );
+                                      transfer.id,
+                                      ref
+                                              .read(settingsProvider)
+                                              .value
+                                              ?.downloadDirectory ??
+                                          '',
+                                    );
                               },
                               child: Text(context.l10n.accept),
                             ),
@@ -164,13 +164,14 @@ class ReceiveScreen extends ConsumerWidget {
                                 style: text.titleMedium,
                               ),
                             ),
-                            if (transfer.status == TransferStatus.transferring ||
+                            if (transfer.status ==
+                                    TransferStatus.transferring ||
                                 transfer.status == TransferStatus.paused)
                               IconButton(
                                 tooltip:
                                     transfer.status == TransferStatus.paused
-                                        ? context.l10n.resumeTransfer
-                                        : context.l10n.pauseTransfer,
+                                    ? context.l10n.resumeTransfer
+                                    : context.l10n.pauseTransfer,
                                 icon: Icon(
                                   transfer.status == TransferStatus.paused
                                       ? Icons.play_arrow
@@ -225,10 +226,7 @@ class ReceiveScreen extends ConsumerWidget {
         } else {
           content = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              buildPending(),
-              buildActive(),
-            ],
+            children: [buildPending(), buildActive()],
           );
         }
 

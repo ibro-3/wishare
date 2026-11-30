@@ -139,7 +139,9 @@ class PairingScreen extends ConsumerWidget {
                           Expanded(
                             child: Center(
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 320),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 320,
+                                ),
                                 child: qrSurface(),
                               ),
                             ),
