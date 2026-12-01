@@ -242,5 +242,9 @@
   "notificationChannelName": "Transferencias entrantes",
   "notificationChannelDescription": "Alguien quiere enviarte archivos",
   "downloadLabel": "Descargar",
-  "viewRelease": "Ver versión"
+  "viewRelease": "Ver versión",
+  "searchingDevices": "Buscando dispositivos…",
+  "undo": "Deshacer",
+  "selectionCleared": "Selección borrada",
+  "dropZoneBrowseHint": "o haz clic para explorar"
 }

@@ -1,10 +1,36 @@
 # Changelog
 
-## Unreleased
+## v0.7.0 — M3 Expressive polish and sender cancellation
 
 - Android offer notifications now have Accept and Decline actions that call the
   same network paths as the in-app buttons. The notification payload carries the
   transfer id, so the action targets the exact offer.
+
+M3 Expressive polish:
+
+- Send: distinguishes peer-discovery loading from a genuinely empty list; a
+  paired card shows a transferring state and is disabled while pairing/active;
+  the Send drop zone is clickable as well as a drag target (and stays usable in
+  tests without a Scaffold); on wide windows (≥840dp) Send uses a two-pane
+  layout matching Receive/History/Settings; "Clear all" offers Undo.
+- Senders can cancel an active transfer beside Pause; a server-side cancel is
+  reported as cancelled, not a failed transfer, and is not shown as a false
+  error. Pause/resume and reconnecting/resuming/paused phases now render a
+  small semantic phase chip on the shared progress row.
+- Receive: Accept/Decline are disabled with an inline indicator while the
+  decision is in flight (no duplicate taps); error feedback on failure;
+  pending offers use a tonal `surfaceContainerLow` container to signal a
+  decision is needed (still no third hero moment).
+- Navigation rail becomes labelled (extended) at ≥840dp.
+- History status chip uses the `WiRadius.small` token instead of a hardcoded
+  radius.
+- `confirmCancel` now returns whether cancellation was confirmed and accepts
+  an `onConfirmed` callback.
+- Fix: outgoing `cancelTransfer` now forwards `peer.sessionKey`, so the HMAC
+  proof required on `POST /cancel` for PAKE-paired sessions is sent (previously
+  a 401). Verified against a real PAKE-paired `WishareServer`.
+- Localization: added `searchingDevices`, `undo`, `selectionCleared`,
+  `dropZoneBrowseHint` across all five locales.
 
 ## v0.6.0 — transfer controls and a larger UI
 

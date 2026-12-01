@@ -9,15 +9,51 @@ import '../../core/theme/wishare_type.dart';
 import '../../shared/format.dart';
 import '../../shared/l10n.dart';
 import '../../shared/widgets/content_width.dart';
+import '../../shared/widgets/loading_indicator.dart';
 import '../../shared/widgets/transfer_empty_state.dart';
 import '../../shared/widgets/transfer_progress.dart';
 import 'transfers_screen.dart' show confirmCancel;
 
-class ReceiveScreen extends ConsumerWidget {
+class ReceiveScreen extends ConsumerStatefulWidget {
   const ReceiveScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReceiveScreen> createState() => _ReceiveScreenState();
+}
+
+class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
+  final _busyIds = <String>{};
+
+  /// Decide an offer once, with a busy state on the card until the network
+  /// call settles. Guards against a double tap issuing two decisions.
+  Future<void> _decide(Transfer transfer, {required bool accept}) async {
+    if (!mounted || _busyIds.contains(transfer.id)) return;
+    setState(() => _busyIds.add(transfer.id));
+    try {
+      if (accept) {
+        WiHaptics.confirm();
+        await ref
+            .read(networkProvider.notifier)
+            .acceptTransfer(
+              transfer.id,
+              ref.read(settingsProvider).value?.downloadDirectory ?? '',
+            );
+      } else {
+        WiHaptics.warning();
+        await ref.read(networkProvider.notifier).declineTransfer(transfer.id);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.networkError(error))));
+    } finally {
+      if (mounted) setState(() => _busyIds.remove(transfer.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final transfers = ref.watch(transfersProvider).value ?? const <Transfer>[];
     final pending = transfers
         .where((transfer) => transfer.status == TransferStatus.offered)
@@ -62,7 +98,11 @@ class ReceiveScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               for (final transfer in pending)
+                // From M3: containment marks the one card on this screen that
+                // needs a decision. No spring reveal — that would be a third
+                // hero moment, which this product deliberately does not have.
                 Card(
+                  color: scheme.surfaceContainerLow,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                     child: Column(
@@ -93,13 +133,18 @@ class ReceiveScreen extends ConsumerWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
+                            if (_busyIds.contains(transfer.id)) ...[
+                              const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: WiLoadingIndicator(size: 24),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
                             TextButton(
-                              onPressed: () {
-                                WiHaptics.warning();
-                                ref
-                                    .read(networkProvider.notifier)
-                                    .declineTransfer(transfer.id);
-                              },
+                              onPressed: _busyIds.contains(transfer.id)
+                                  ? null
+                                  : () => _decide(transfer, accept: false),
                               child: Text(context.l10n.decline),
                             ),
                             const SizedBox(width: 8),
@@ -107,19 +152,9 @@ class ReceiveScreen extends ConsumerWidget {
                               style: FilledButton.styleFrom(
                                 textStyle: context.emphasizedText.labelLarge,
                               ),
-                              onPressed: () {
-                                WiHaptics.confirm();
-                                ref
-                                    .read(networkProvider.notifier)
-                                    .acceptTransfer(
-                                      transfer.id,
-                                      ref
-                                              .read(settingsProvider)
-                                              .value
-                                              ?.downloadDirectory ??
-                                          '',
-                                    );
-                              },
+                              onPressed: _busyIds.contains(transfer.id)
+                                  ? null
+                                  : () => _decide(transfer, accept: true),
                               child: Text(context.l10n.accept),
                             ),
                           ],
@@ -201,6 +236,9 @@ class ReceiveScreen extends ConsumerWidget {
                           phase: transfer.status == TransferStatus.paused
                               ? context.l10n.phasePaused
                               : context.l10n.phaseReceiving,
+                          phaseTone: transfer.status == TransferStatus.paused
+                              ? WiTransferPhaseTone.paused
+                              : WiTransferPhaseTone.none,
                           semanticsLabel: context.l10n.receivingProgress(
                             transfer.peerName,
                           ),

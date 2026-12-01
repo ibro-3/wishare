@@ -426,7 +426,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(WiRadius.small),
       ),
       child: Semantics(
         label: context.l10n.statusSemantics(label),
@@ -439,11 +439,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 }
 
-Future<void> confirmCancel(
+Future<bool> confirmCancel(
   BuildContext context,
   WidgetRef ref,
-  Transfer transfer,
-) async {
+  Transfer transfer, {
+  VoidCallback? onConfirmed,
+}) async {
   final scheme = Theme.of(context).colorScheme;
   final confirmed = await showDialog<bool>(
     context: context,
@@ -466,12 +467,16 @@ Future<void> confirmCancel(
       ],
     ),
   );
-  if (confirmed != true || !context.mounted) return;
+  if (confirmed != true || !context.mounted) return false;
+  // Let the caller tag an in-flight sender loop before the server cancel
+  // makes its next chunk fail, so that failure is not reported as an error.
+  onConfirmed?.call();
   await ref.read(networkProvider.notifier).cancelTransfer(transfer);
   if (context.mounted) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.transferCancelled)));
   }
+  return true;
 }
 
 /// Re-queue received files for sending. The original download directory is

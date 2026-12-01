@@ -242,5 +242,9 @@
   "notificationChannelName": "العمليات الواردة",
   "notificationChannelDescription": "أحد الأجهزة يريد إرسال ملفات إليك",
   "downloadLabel": "تنزيل",
-  "viewRelease": "عرض الإصدار"
+  "viewRelease": "عرض الإصدار",
+  "searchingDevices": "جارٍ البحث عن الأجهزة…",
+  "undo": "تراجع",
+  "selectionCleared": "تم مسح التحديد",
+  "dropZoneBrowseHint": "أو انقر للتصفح"
 }

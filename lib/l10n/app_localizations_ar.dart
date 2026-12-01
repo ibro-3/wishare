@@ -826,4 +826,16 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get viewRelease => 'عرض الإصدار';
+
+  @override
+  String get searchingDevices => 'جارٍ البحث عن الأجهزة…';
+
+  @override
+  String get undo => 'تراجع';
+
+  @override
+  String get selectionCleared => 'تم مسح التحديد';
+
+  @override
+  String get dropZoneBrowseHint => 'أو انقر للتصفح';
 }

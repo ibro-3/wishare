@@ -315,7 +315,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           bottomNavigationBar: wide ? null : _navigationBar(pendingCount),
           body: Row(
             children: [
-              if (wide) _navigationRail(pendingCount),
+              if (wide)
+                _navigationRail(
+                  pendingCount,
+                  extended: constraints.maxWidth >= 840,
+                ),
               Expanded(child: SafeArea(child: widget.navigationShell)),
             ],
           ),
@@ -476,7 +480,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     ],
   );
 
-  Widget _navigationRail(int pendingCount) => NavigationRail(
+  Widget _navigationRail(
+    int pendingCount, {
+    required bool extended,
+  }) => NavigationRail(
+    // From M3: an icon-only rail on compact/medium widths becomes a labelled
+    // rail once the window has room, so destinations stay recognizable.
+    extended: extended,
     selectedIndex: _index,
     onDestinationSelected: _selectDestination,
     destinations: [

@@ -836,4 +836,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get viewRelease => 'Ver versión';
+
+  @override
+  String get searchingDevices => 'Buscando dispositivos…';
+
+  @override
+  String get undo => 'Deshacer';
+
+  @override
+  String get selectionCleared => 'Selección borrada';
+
+  @override
+  String get dropZoneBrowseHint => 'o haz clic para explorar';
 }

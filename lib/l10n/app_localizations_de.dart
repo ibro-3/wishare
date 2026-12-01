@@ -838,4 +838,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get viewRelease => 'Release ansehen';
+
+  @override
+  String get searchingDevices => 'Geräte werden gesucht…';
+
+  @override
+  String get undo => 'Rückgängig';
+
+  @override
+  String get selectionCleared => 'Auswahl gelöscht';
+
+  @override
+  String get dropZoneBrowseHint => 'oder klicken zum Durchsuchen';
 }

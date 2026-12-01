@@ -1501,6 +1501,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View release'**
   String get viewRelease;
+
+  /// Send tab state while peer discovery is still starting
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for devices…'**
+  String get searchingDevices;
+
+  /// Snackbar action that restores the cleared file selection
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// Snackbar message after clearing the file selection
+  ///
+  /// In en, this message translates to:
+  /// **'Selection cleared'**
+  String get selectionCleared;
+
+  /// Second line of the Send drop zone, inviting a click to open the picker
+  ///
+  /// In en, this message translates to:
+  /// **'or click to browse'**
+  String get dropZoneBrowseHint;
 }
 
 class _AppLocalizationsDelegate

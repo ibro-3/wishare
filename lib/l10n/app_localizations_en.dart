@@ -828,4 +828,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get viewRelease => 'View release';
+
+  @override
+  String get searchingDevices => 'Searching for devices…';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get selectionCleared => 'Selection cleared';
+
+  @override
+  String get dropZoneBrowseHint => 'or click to browse';
 }

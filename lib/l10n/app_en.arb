@@ -646,5 +646,14 @@
   "downloadLabel": "Download",
   "@downloadLabel": { "description": "Update button when a platform asset exists" },
   "viewRelease": "View release",
-  "@viewRelease": { "description": "Update button when opening the release page" }
+  "@viewRelease": { "description": "Update button when opening the release page" },
+
+  "searchingDevices": "Searching for devices…",
+  "@searchingDevices": { "description": "Send tab state while peer discovery is still starting" },
+  "undo": "Undo",
+  "@undo": { "description": "Snackbar action that restores the cleared file selection" },
+  "selectionCleared": "Selection cleared",
+  "@selectionCleared": { "description": "Snackbar message after clearing the file selection" },
+  "dropZoneBrowseHint": "or click to browse",
+  "@dropZoneBrowseHint": { "description": "Second line of the Send drop zone, inviting a click to open the picker" }
 }

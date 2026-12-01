@@ -526,6 +526,9 @@ class NetworkController extends AsyncNotifier<NetworkState> {
       expectedFingerprint: peer.certificateFingerprint ?? '',
       senderId: identity.id,
       token: peer.sessionToken ?? '',
+      // PAKE-paired sessions require an HMAC proof on every authenticated
+      // request, including /cancel. Without it the receiver returns 401.
+      sessionKey: peer.sessionKey,
     );
     try {
       await client.cancel(transfer.id);

@@ -1075,5 +1075,9 @@
     "description": "Update button when opening the release page"
   },
   "autoAccept": "Acceptation automatique des appareils appariés",
-  "autoAcceptSubtitle": "Ignorer la confirmation pour les appareils déjà appariés"
+  "autoAcceptSubtitle": "Ignorer la confirmation pour les appareils déjà appariés",
+  "searchingDevices": "Recherche d'appareils…",
+  "undo": "Annuler",
+  "selectionCleared": "Sélection effacée",
+  "dropZoneBrowseHint": "ou cliquez pour parcourir"
 }
