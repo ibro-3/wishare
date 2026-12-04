@@ -1,11 +1,21 @@
-# Template for `flutter pub run msix:create` (add the `msix` dev dependency
-# before use). A signing certificate is required for distribution.
+# Template for `dart run msix:create` (add the `msix` dev dependency first).
+# Version is synced to pubspec `version` (x.y.z+build -> x.y.z.build, 4-part).
+# `publisher` (CN=...) must EXACTLY match your code-signing certificate subject;
+# `identityName` must match the Partner Center product identity (if publishing
+# to Microsoft Store) and stay stable. A signed MSIX is required for sideload
+# distribution; winget MSIX entries require a signed package + signature match.
 displayName: Wishare
-publisherDisplayName: Ibro
+publisherDisplayName: dev.ibro
 identityName: dev.ibro.wishare
-publisher: CN=YourPublisherName
+publisher: CN=dev.ibro
 applicationId: dev.ibro.wishare
-version: 0.2.0.0
+version: 0.7.0.0   # sync with pubspec; CI should rewrite on release
 minWindowsVersion: 10.0.19041.0
 outputPath: build/windows/x64/runner/Release
 description: LAN-only peer-to-peer file and folder sharing
+# Flutter Windows is a full-trust app; LAN/mDNS needs these capabilities if
+# sandboxed. Confirm `msix` package schema before use.
+capabilities:
+  - runFullTrust
+  - internetClient
+  - privateNetworkClientServer

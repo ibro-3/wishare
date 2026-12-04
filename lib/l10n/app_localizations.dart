@@ -746,6 +746,12 @@ abstract class AppLocalizations {
   /// **'Wishare {version} · local network only'**
   String appVersionFooter(String version);
 
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
   /// Send screen heading
   ///
   /// In en, this message translates to:

@@ -111,6 +111,7 @@
   "connectionAdviceLinux": "Permite UDP 45821 y 5353 y TCP 45821 en tu firewall (por ejemplo: sudo ufw allow 45821/udp). Si se filtra la multidifusión, usa el código QR o introduce la dirección IP del otro dispositivo manualmente.",
   "connectionAdviceMobile": "Mantén ambos dispositivos en la misma red Wi-Fi y desactiva los datos móviles durante la configuración. Si se filtra el descubrimiento, escanea el código de vinculación o introduce la dirección IP del otro dispositivo manualmente.",
   "appVersionFooter": "Wishare {version} · solo red local",
+  "privacyPolicy": "Política de privacidad",
 
   "filesAndFolders": "Archivos y carpetas",
   "files": "Archivos",

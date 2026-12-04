@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../update/update_channel.dart';
+
 /// Android DownloadManager bridge.
 ///
 /// My design decision (not in M3): enqueue update APKs in the system download
@@ -13,7 +15,8 @@ abstract final class AndroidDownloads {
     'dev.ibro.wishare/downloads',
   );
 
-  static bool get isSupported => Platform.isAndroid;
+  /// Always false for store builds: Google Play forbids updating outside Play.
+  static bool get isSupported => kInAppUpdaterEnabled && Platform.isAndroid;
 
   /// Returns the DownloadManager id, or null when the enqueue failed.
   static Future<int?> enqueue({

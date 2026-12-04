@@ -14,11 +14,17 @@ import '../../core/state/update_provider.dart';
 import '../../core/theme/wishare_shape.dart';
 import '../../core/theme/wishare_theme.dart';
 import '../../core/theme/wishare_type.dart';
+import '../../core/update/update_channel.dart';
 import '../../core/update/update_service.dart';
 import '../../core/version.dart';
 import '../../shared/l10n.dart';
 import '../../shared/widgets/content_width.dart';
 import '../../shared/widgets/loading_indicator.dart';
+
+/// Hosted privacy policy; mirrors `PRIVACY.md` in the repository root.
+abstract final class PrivacyPolicy {
+  static const String url = 'https://wishare.app/privacy';
+}
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -196,6 +202,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
 
     String updateSubtitle() {
+      if (!kInAppUpdaterEnabled) {
+        return context.l10n.updateIdle(WiVersion.current);
+      }
       final checked = updateState.checkedAt;
       final time = checked == null
           ? ''
@@ -379,7 +388,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Row(
               children: [
-                if (updateState.status == UpdateStatus.checking)
+                if (!kInAppUpdaterEnabled)
+                  const SizedBox.shrink()
+                else if (updateState.status == UpdateStatus.checking)
                   const SizedBox(
                     width: 24,
                     height: 24,
@@ -398,7 +409,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 const SizedBox(width: 8),
-                if (updateState.status == UpdateStatus.available &&
+                if (kInAppUpdaterEnabled &&
+                    updateState.status == UpdateStatus.available &&
                     updateState.info != null)
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -416,14 +428,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-          Divider(indent: 16, endIndent: 16, color: scheme.outlineVariant),
-          SwitchListTile(
-            title: Text(context.l10n.checkOnStartup),
-            subtitle: Text(context.l10n.contactsGithub),
-            value: settings.autoUpdateCheck,
-            onChanged: (value) =>
-                update((s) => s.copyWith(autoUpdateCheck: value)),
-          ),
+          // Store builds update through the platform store / winget only.
+          if (kInAppUpdaterEnabled) ...[
+            Divider(indent: 16, endIndent: 16, color: scheme.outlineVariant),
+            SwitchListTile(
+              title: Text(context.l10n.checkOnStartup),
+              subtitle: Text(context.l10n.contactsGithub),
+              value: settings.autoUpdateCheck,
+              onChanged: (value) =>
+                  update((s) => s.copyWith(autoUpdateCheck: value)),
+            ),
+          ],
         ],
       ),
     );
@@ -757,6 +772,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             context.l10n.appVersionFooter(WiVersion.current),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: TextAlign.center,
+          ),
+          Center(
+            child: TextButton.icon(
+              onPressed: () async {
+                final uri = Uri.parse(PrivacyPolicy.url);
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              icon: const Icon(Icons.shield_outlined, size: 18),
+              label: Text(context.l10n.privacyPolicy),
+            ),
           ),
         ],
       ),

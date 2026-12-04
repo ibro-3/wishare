@@ -473,6 +473,7 @@
     "description": "Android network guidance"
   },
   "appVersionFooter": "Wishare {version} · nur lokales Netzwerk",
+  "privacyPolicy": "Datenschutzerklärung",
   "@appVersionFooter": {
     "description": "Version line at the bottom of Settings",
     "placeholders": {

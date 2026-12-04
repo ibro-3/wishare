@@ -383,6 +383,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get privacyPolicy => 'Politique de confidentialité';
+
+  @override
   String get filesAndFolders => 'Fichiers et dossiers';
 
   @override

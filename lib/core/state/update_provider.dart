@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../update/update_channel.dart';
 import '../update/update_service.dart';
 import 'providers.dart';
 
@@ -56,13 +57,19 @@ class UpdateController extends AsyncNotifier<UpdateState> {
   Future<UpdateState> build() async => const UpdateState();
 
   Future<void> checkSilently() async {
+    // Store builds (Play, winget) never reach outside the platform updater.
+    if (!kInAppUpdaterEnabled) return;
     if (ref.read(settingsProvider).value?.autoUpdateCheck != true) return;
     await _check(silent: true);
   }
 
-  Future<void> checkNow() => _check(silent: false);
+  Future<void> checkNow() async {
+    if (!kInAppUpdaterEnabled) return;
+    await _check(silent: false);
+  }
 
   Future<void> _check({required bool silent}) async {
+    if (!kInAppUpdaterEnabled) return;
     if (_inFlight) return;
     _inFlight = true;
     final previous = state.value ?? const UpdateState();
@@ -105,6 +112,7 @@ class UpdateController extends AsyncNotifier<UpdateState> {
 /// Watched once by [WishareApp]; Riverpod providers are lazy, so this is the
 /// single startup trigger. It waits for settings before checking the toggle.
 final startupUpdateCheckProvider = FutureProvider<void>((ref) async {
+  if (!kInAppUpdaterEnabled) return;
   await ref.read(settingsProvider.future);
   await ref.read(updateProvider.notifier).checkSilently();
 });

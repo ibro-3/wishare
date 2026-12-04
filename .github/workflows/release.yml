@@ -72,7 +72,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release
+      # winget owns updates; in-app self-update is disabled in this artifact.
+      - run: flutter build windows --release --dart-define=IN_APP_UPDATER=false
       - name: Package Windows build
         shell: pwsh
         run: |
@@ -87,6 +88,44 @@ jobs:
         with:
           name: windows
           path: wishare-*.zip
+          if-no-files-found: error
+
+  winget:
+    name: winget manifest
+    needs: [version, windows]
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - name: Generate winget-pkgs manifests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ID="dev.ibro.Wishare"
+          ZIP="wishare-$VERSION-windows-x64.zip"
+          SHA=$(sha256sum "dist/$ZIP" | awk '{print $1}')
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$ZIP"
+          OUT="winget-out/$ID/$VERSION"
+          mkdir -p "$OUT"
+          for f in "$ID.yaml" "$ID.installer.yaml" "$ID.locale.en-US.yaml"; do
+            sed -e "s|__VERSION__|$VERSION|g" \
+                -e "s|__URL__|$URL|g" \
+                -e "s|__SHA256__|$SHA|g" \
+                -e "s|__TAG__|$TAG|g" \
+                -e "s|__REPO__|$GITHUB_REPOSITORY|g" \
+                "packaging/winget/$f" > "$OUT/$f"
+          done
+          echo "InstallerSha256=$SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winget
+          path: winget-out
           if-no-files-found: error
 
   linux:
@@ -121,13 +160,18 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Android APKs
+    name: Android App Bundle + APKs
     needs: [version, verify]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      WISHARE_KEY_ALIAS: wishare
-      WISHARE_KEYSTORE_PATH: ${{ github.workspace }}/wishare-ci.jks
+      # STABLE upload key (Play App Signing); never a throwaway keystore.
+      # Secrets: WISHARE_KEYSTORE_B64 (base64 .jks), WISHARE_STORE_PASSWORD,
+      # WISHARE_KEY_ALIAS, WISHARE_KEY_PASSWORD. Back up the keystore.
+      WISHARE_KEY_ALIAS: ${{ secrets.WISHARE_KEY_ALIAS }}
+      WISHARE_KEYSTORE_PATH: ${{ github.workspace }}/wishare-release.jks
+      WISHARE_STORE_PASSWORD: ${{ secrets.WISHARE_STORE_PASSWORD }}
+      WISHARE_KEY_PASSWORD: ${{ secrets.WISHARE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -140,21 +184,23 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - name: Generate CI signing keystore
+      - name: Decode release keystore
+        shell: bash
         run: |
-          # Throwaway CI credentials are generated per run; nothing sensitive
-          # is committed to the workflow file.
-          STORE_PASS=$(openssl rand -hex 16)
-          # keytool defaults to PKCS12 on Java 17, which ignores -keypass and
-          # protects the key with the store password. Use one password for both
-          # so Gradle's keyPassword always matches the generated keystore.
-          KEY_PASS="$STORE_PASS"
-          keytool -genkeypair -keystore wishare-ci.jks \
-            -storepass "$STORE_PASS" -keypass "$KEY_PASS" \
-            -alias wishare -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Wishare CI, OU=Wishare, O=Wishare, L=NA, ST=NA, C=US"
-          echo "WISHARE_STORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
-          echo "WISHARE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          if [ -z "${{ secrets.WISHARE_KEYSTORE_B64 }}" ]; then
+            echo "::error::WISHARE_KEYSTORE_B64 secret is required for a signed release" >&2
+            exit 1
+          fi
+          echo "${{ secrets.WISHARE_KEYSTORE_B64 }}" | base64 -d > "$WISHARE_KEYSTORE_PATH"
+      # Google Play artifact: App Bundle, in-app updater disabled (Play policy).
+      - name: Build Android App Bundle (.aab) for Play
+        run: flutter build appbundle --release --dart-define=IN_APP_UPDATER=false
+      - name: Rename App Bundle
+        shell: bash
+        run: |
+          cp build/app/outputs/bundle/release/app-release.aab \
+            "wishare-$VERSION-android.aab"
+      # Sideloaded APKs (GitHub Releases) keep the in-app updater enabled.
       - name: Build universal release APK
         run: |
           flutter build apk --release
@@ -172,20 +218,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: wishare-*.apk
+          path: wishare-*
           if-no-files-found: error
 
   release:
     name: Publish release
-    needs: [version, verify, windows, linux, android]
+    needs: [version, verify, windows, linux, android, winget]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      # Download only the shipping artifacts; the `winget` artifact is attached
+      # separately and must not enter SHA256SUMS / the release file list.
       - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
+        with: { name: windows, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: dist }
       - name: Generate checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt
       - name: Create GitHub release with assets

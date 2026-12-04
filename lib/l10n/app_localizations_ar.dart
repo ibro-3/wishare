@@ -376,6 +376,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
   String get filesAndFolders => 'الملفات والمجلدات';
 
   @override

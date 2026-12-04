@@ -274,6 +274,7 @@
   "connectionAdviceMobile": "Keep both devices on the same Wi-Fi network and disable mobile data during setup. If discovery is filtered, scan the pairing code or enter the other device’s IP address manually.",
   "@connectionAdviceMobile": { "description": "Android network guidance" },
   "appVersionFooter": "Wishare {version} · local network only",
+  "privacyPolicy": "Privacy policy",
   "@appVersionFooter": {
     "description": "Version line at the bottom of Settings",
     "placeholders": {
