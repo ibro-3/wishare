@@ -1,0 +1,16 @@
+Wishare is LAN-only peer-to-peer file and folder sharing for phones and
+desktops. No cloud, no accounts, no internet egress, no ads, no tracking.
+
+• Pair devices by QR scan, request/approve, or manual IP/PIN/fingerprint.
+• Send files or whole folders; resume, pause/cancel, checksum verification.
+• Receive into a folder you choose.
+• HTTPS with a self-signed P-256 certificate and trust-on-first-use
+  fingerprint pinning; pairing token + HMAC.
+• Share from other apps ("Share to Wishare"); receive shared files.
+• Android notifications for incoming offers (Accept/Decline), foreground
+  service during transfers, Wi-Fi + multicast locks.
+• English, Deutsch, Español, Français, العربية.
+• Local network only: requires being on the same LAN.
+
+Updates are delivered only through Google Play. Privacy policy:
+https://wishare.app/privacy

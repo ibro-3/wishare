@@ -1,0 +1,28 @@
+# winget-pkgs "installer" manifest template.
+#
+# Packaging type: PORTABLE ZIP. The release pipeline attaches a versioned,
+# immutable `wishare-<version>-windows-x64.zip` to the GitHub release; the app
+# is a plain Win32 portable app (no installer, no admin, `asInvoker`, bundled
+# VC++ runtime DLLs). winget extracts it and exposes `wishare.exe` as the
+# `wishare` command alias. No silent-install switches are needed.
+#
+# `__VERSION__`, `__URL__`, `__SHA256__` are substituted by CI. For a manual
+# submission, fill in the release URL and `InstallerSha256` from the release's
+# SHA256SUMS.txt (lowercase hex). Validate with:  winget validate --manifest <dir>
+PackageIdentifier: dev.ibro.Wishare
+PackageVersion: __VERSION__
+InstallerLocale: en-US
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: wishare.exe
+    PortableCommandAlias: wishare
+Architecture: x64
+InstallerUrl: __URL__
+InstallerSha256: __SHA256__
+# Flutter Windows requires Windows 10 1809+ (build 17763). See runner.exe.manifest.
+MinimumOSVersion: 10.0.17763.0
+# Portable packages do not register an uninstaller or `wishare://` protocol;
+# in-app self-update is disabled in winget builds (`--dart-define=IN_APP_UPDATER=false`).
+ManifestType: installer
+ManifestVersion: 1.10.0   # confirm current schema version from winget-pkgs

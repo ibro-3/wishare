@@ -80,6 +80,9 @@ Implemented:
   download, completion notification, visible in the Downloads app); desktop
   opens the asset in the browser. A release-page fallback is used when no
   matching asset exists.
+  **Store builds disable this**: `flutter build appbundle|windows --release
+  --dart-define=IN_APP_UPDATER=false` (Google Play policy + winget ownership;
+  `lib/core/update/update_channel.dart`).
 - M3 Expressive theme layer: exact radius scale (including the bold
   `largeIncreased` 20dp / `extraLargeIncreased` 32dp steps used on hero
   surfaces like the drop zone and FAB menu), emphasized type built from
@@ -111,13 +114,26 @@ Implemented:
   icon and menu.
 - Persistent peers, transfers and settings via `shared_preferences` + JSON.
 
-Still out of scope:
+Store packaging is provided; publishing requires your own accounts/credentials:
 
-- Packaged installers/signing (release CI attaches zips and APKs; MSIX and deb
-  packaging templates live in `packaging/`).
+- **Google Play:** signed `.aab` + `IN_APP_UPDATER=false` (release CI); stable
+  upload keystore secrets; Console forms. See `packaging/play/`.
+- **winget:** portable-zip manifest (`packaging/winget/`); CI emits a
+  versioned manifest; submit to `microsoft/winget-pkgs`. MSIX template at
+  `packaging/msix_config.yaml`. See `packaging/winget/README.md`.
+- Deb packaging template in `packaging/`. Not distributed.
+
+Still out of scope:
 - A manual accessibility audit on hardware screen readers. Semantics and
   automated tap-target/contrast guidelines are in place, but that is not the
   same as a full manual audit.
+
+## Licensing & privacy
+
+- **License:** MIT (`LICENSE`; confirm the choice).
+- **Privacy:** `PRIVACY.md`; hosted copy at `https://wishare.app/privacy`;
+  in-app link in Settings; Play Console privacy URL; no data collection,
+  LAN-only. App Links `assetlinks.json` template in `packaging/play/assetlinks/`.
 
 ## Run
 
@@ -160,8 +176,10 @@ Release builds:
 flutter build apk --release     # uses debug key unless WISHARE_KEYSTORE_PATH,
                                 # WISHARE_STORE_PASSWORD, WISHARE_KEY_ALIAS and
                                 # WISHARE_KEY_PASSWORD are set
+flutter build appbundle --release --dart-define=IN_APP_UPDATER=false  # Play
 flutter build linux --release
 # flutter build windows --release  (Windows host required)
+#   --dart-define=IN_APP_UPDATER=false   # winget build
 ```
 
 Publishing a GitHub release (v0.5.0):
@@ -172,8 +190,15 @@ git tag v0.5.0 && git push origin v0.5.0
 
 `.github/workflows/release.yml` builds Windows, Linux and Android in parallel,
 then attaches `wishare-0.5.0-windows-x64.zip`, `wishare-0.5.0-linux-x64.zip`,
-`wishare-0.5.0-android.apk`, the three per-ABI APKs and `SHA256SUMS.txt` to the
-release. The workflow can also be started manually with `workflow_dispatch` and
+`wishare-0.5.0-android.apk`, the three per-ABI APKs, `SHA256SUMS.txt`, and a
+**`wishare-0.5.0-android.aab`** (Play; `IN_APP_UPDATER=false`) to the release.
+Android signing uses a **stable** upload keystore from CI secrets
+(`WISHARE_KEYSTORE_B64`, `WISHARE_STORE_PASSWORD`, `WISHARE_KEY_ALIAS`,
+`WISHARE_KEY_PASSWORD`); `pubspec` `+N` (versionCode) must increase every
+upload. A **winget manifest** is emitted as the `winget` artifact. The update
+manager reads GitHub releases (GitHub/sideload builds only) through
+`https://api.github.com/repos/ibro-3/wishare/releases/latest`; keep asset names
+in the `wishare-<version>-<platform>.<ext>` form. The workflow can also be started manually with `workflow_dispatch` and
 a tag name. `dist/` holds the older local assets; v0.5.0 assets are produced by
 CI when the tag is pushed. The update manager reads these releases through
 `https://api.github.com/repos/ibro-3/wishare/releases/latest`; keep asset names

@@ -1,0 +1,31 @@
+# winget-pkgs "locale" manifest template.
+PackageIdentifier: dev.ibro.Wishare
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: dev.ibro
+PublisherUrl: https://wishare.app
+PublisherSupportUrl: https://github.com/ibro-3/wishare/issues
+PackageName: Wishare
+PackageUrl: https://github.com/ibro-3/wishare
+Moniker: wishare
+# LICENSE file in the repository root; update if you choose a different license.
+License: MIT
+LicenseUrl: https://github.com/ibro-3/wishare/blob/main/LICENSE
+PrivacyUrl: https://wishare.app/privacy
+Copyright: Copyright (c) 2026 dev.ibro
+ShortDescription: LAN-only peer-to-peer file and folder sharing
+Description: |-
+  Wishare shares files and folders between devices on your local network.
+  No cloud, no accounts, no internet egress. Pairing uses QR codes, a
+  request/approve flow, or manual entry; transport is HTTPS with a self-signed
+  P-256 certificate and trust-on-first-use fingerprint pinning. Local network
+  only. Updates come from winget, not the app.
+Tags:
+  - file-sharing
+  - lan
+  - p2p
+  - transfer
+  - local-network
+ReleaseNotesUrl: https://github.com/ibro-3/wishare/releases/tag/__TAG__
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0   # confirm current schema version from winget-pkgs

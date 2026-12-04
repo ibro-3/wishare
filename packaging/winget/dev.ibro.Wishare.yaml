@@ -1,0 +1,14 @@
+# winget-pkgs "version" manifest template.
+#
+# PackageIdentifier is a PROPOSED default; it must match the identifier you
+# submit to winget-pkgs and stay stable across releases. Confirm against
+# https://github.com/microsoft/winget-pkgs (it cannot contain spaces).
+#
+# `__VERSION__` is substituted by CI (see .github/workflows/release.yml); for a
+# manual submission, replace it with the release version, e.g. 0.7.0.
+# Validate with:  winget validate --manifest <dir>
+PackageIdentifier: dev.ibro.Wishare
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.10.0   # confirm current schema version from winget-pkgs

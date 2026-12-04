@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — store readiness (Play Store + winget)
+
+- **In-app updater gated by compile-time `IN_APP_UPDATER`.** Store builds
+  (`flutter build appbundle|windows --release --dart-define=IN_APP_UPDATER=false`)
+  disable the GitHub-releases update check, update dialog/badge, `AndroidDownloads`
+  APK enqueue, and the "check on startup" toggle. **Google Play policy** requires
+  updates only via Play; **winget** owns installed files (use `winget upgrade`).
+  Default remains enabled for sideload/GitHub builds. Suggested winget command
+  surfaced: `winget upgrade dev.ibro.Wishare`.
+- **Release CI:** Android job no longer mints a throwaway keystore. Stable
+  upload keystore from `WISHARE_KEYSTORE_B64` + `WISHARE_STORE_PASSWORD` +
+  `WISHARE_KEY_ALIAS` + `WISHARE_KEY_PASSWORD` secrets; **adds
+  `wishare-<version>-android.aab` (App Bundle)** for Play while keeping signed
+  APKs. New **`winget` job** emits a versioned **portable-zip winget manifest**
+  (`packaging/winget/*`, `InstallerSha256` from the built zip). Windows artifact
+  built with `IN_APP_UPDATER=false`.
+- **Packaging:** `packaging/winget/` manifests; `packaging/play/` store
+  metadata + foreground-service declaration + App-Links `assetlinks.json`
+  template; fixed stale `packaging/msix_config.yaml`; `packaging/README.md`.
+- **Policy/docs:** added **`LICENSE` (MIT — confirm choice)** and
+  **`PRIVACY.md`**; in-app **Privacy policy** link (`https://wishare.app/privacy`,
+  host this file; `privacyPolicy` string in all 5 locales); privacy section in
+  README; removed stale application-id TODO.
+- **App Links:** `https://wishare.app/pair` `autoVerify` needs hosted
+  `.well-known/assetlinks.json` (see `packaging/play/assetlinks/`).
+
+
 ## v0.7.0 — M3 Expressive polish and sender cancellation
 
 - Android offer notifications now have Accept and Decline actions that call the
